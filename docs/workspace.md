@@ -428,6 +428,7 @@ ready = "/health"
 
 [tool.aisland]
 click-commands = ["app"]                  # scripts of [project.scripts] that are click commands: shell completion
+mcp-servers = ["app-mcp"]                 # the script an MCP client starts: listed in the clients' files (mcp.md)
 
 [project.entry-points."aisland.plugins"]  # code, for what a declaration cannot say
 acme-db = "acme_plugin:Database"

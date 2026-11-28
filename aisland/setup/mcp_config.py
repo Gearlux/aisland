@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Dict, List, Required, TypedDict
 
 from aisland import atomic, console, failures, machine_config
-from aisland import pyproject as pyproject_toml
 from aisland.venv import require_venv_bin
-from aisland.workspace.projects import discover_projects, get_workspace_root
+from aisland.workspace import discovery
+from aisland.workspace.projects import get_workspace_root
 
 
 class McpServer(TypedDict, total=False):
@@ -22,15 +22,15 @@ class McpServer(TypedDict, total=False):
 def discover_mcp_servers(workspace_root: Path, venv_bin: Path) -> Dict[str, McpServer]:
     """Discover workspace MCP servers and how to launch them.
 
-    A project is treated as an MCP server when its ``[project.scripts]`` declares
-    an entry whose target is ``<pkg>.server:main`` AND that ``server.py`` imports the
-    MCP SDK's server package (``mcp.server`` — ``mcp.server.mcpserver.MCPServer`` in
-    SDK 2.x, ``mcp.server.fastmcp.FastMCP`` in 1.x; the check reads the PACKAGE, not a
-    class name, because the class-name check went stale with the 2.x rename and a
-    regeneration silently listed navigaitor alone, 2026-09-05). The script name is the
-    console command installed into the venv; the server is keyed by the project name.
-    Discovery (not a hand-maintained list) keeps the output tracking the live set
-    — drop in a new ``*-mcp`` project and it appears automatically.
+    A project's MCP server is the script it DECLARES in ``[tool.aisland] mcp-servers``
+    (:func:`aisland.workspace.discovery.discover`), never one guessed from its module:
+    a class-name check went stale with the SDK 2.x rename (a regeneration listed
+    navigaitor alone, 2026-09-05), and the check that replaced it — a
+    ``<pkg>.server:main`` whose module names ``mcp.server`` — missed every server
+    built on a framework that imports the SDK for it (2026-11-28). The script name is
+    the console command installed into the venv; the server is keyed by the project
+    name. Declarations, not a hand-maintained list, keep the output tracking the live
+    set — a project that declares one appears at the next setup.
 
     Returns ``{server_name: {"command": "<venv_bin>/<script>"}}`` with ABSOLUTE
     commands resolved against the LOCAL venv. Every client launches each server as a
@@ -38,28 +38,8 @@ def discover_mcp_servers(workspace_root: Path, venv_bin: Path) -> Dict[str, McpS
     exactly why the client files (``.gemini/settings.json``, ``.mcp.json``) are
     gitignored and regenerated per machine instead of committed.
     """
-    servers: Dict[str, McpServer] = {}
-    for pyproject in discover_projects(workspace_root):
-        data = pyproject_toml.read(pyproject)  # discovery reports a broken file; here it lists no server
-        project = data.get("project", {})
-        name = project.get("name")
-        scripts = project.get("scripts", {})
-        if not name or not isinstance(scripts, dict):
-            continue
-        for script_name, target in scripts.items():
-            module, _, attr = str(target).partition(":")
-            if not module.endswith(".server") or attr != "main":
-                continue
-            server_file = pyproject.parent.joinpath(*module.split(".")).with_suffix(".py")
-            try:
-                text = server_file.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            if "mcp.server" not in text:
-                continue  # a `.server:main` script that is not an MCP server (a web server, say)
-            servers[name] = {"command": str(venv_bin / script_name)}
-            break  # one MCP server per project
-    return servers
+    declared = discovery.discover(workspace_root).mcp_servers
+    return {name: {"command": str(venv_bin / script)} for name, script in declared.items()}
 
 
 def _warn_missing_commands(servers: Dict[str, McpServer]) -> None:

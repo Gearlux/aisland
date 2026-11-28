@@ -762,8 +762,13 @@ aisland rules → "Two Test Runs, The Fast One Within 5 Minutes". [test-stats] (
   comes from `templates/test_env_example.py.template` (standard library + pytest only: a project never imports
   aisland; black-, isort- and flake8-clean at 120); a fix to it is made in the template and `aisland workspace
   env-test` re-run. Never write a project's `env.example` for the user (`tests/test_workspace_env_example.py`).
-- `.gemini/settings.json` and `.mcp.json` keep ABSOLUTE venv paths (clients launch from any cwd). MCP discovery matches a
-  `<pkg>.server:main` whose module imports `mcp.server`, never a class name. **Only aisland's own servers are
+- `.gemini/settings.json` and `.mcp.json` keep ABSOLUTE venv paths (clients launch from any cwd). **A project's MCP
+  server is DECLARED** — the one script it names in `[tool.aisland] mcp-servers`, read by discovery
+  (`discovery._mcp_servers`: a name that is no script of the project, a value that is no list of names and two
+  servers in one project are refused naming the line), listed under the project's name — never guessed from a
+  module's name or text: a class-name check went stale with the SDK 2.x rename, and the `<pkg>.server:main` naming
+  `mcp.server` check that replaced it missed every server built on a framework that imports the SDK for it
+  (`tests/test_discovery.py`, `tests/test_mcp_config.py::TestDiscovery`). **Only aisland's own servers are
   replaced:** the names it last wrote into that file (`aisland.mcp.claude` / `aisland.mcp.gemini` in this machine's
   git config) and any entry started through the shell init; every other server is a person's and kept
   (`tests/test_mcp_config.py::TestTheTwoClientFiles`).

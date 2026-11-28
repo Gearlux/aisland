@@ -4,9 +4,20 @@ How aisland registers the MCP servers of a workspace's projects with MCP clients
 
 ## MCP client configuration (`aisland mcp`)
 
-Every workspace project that ships an MCP server is registered with the MCP clients in use,
-from ONE discovery: a `[project.scripts]` entry targeting `<pkg>.server:main` whose module
-imports the SDK's server package (`mcp.server`). The commands are absolute venv paths, which
+Every workspace project that ships an MCP server is registered with the MCP clients in use. A project
+names its server in its own `pyproject.toml` — one script of its `[project.scripts]`, whatever its module is
+called and however it reaches the SDK:
+
+```toml
+[project.scripts]
+models-mcp = "models.server:main"
+
+[tool.aisland]
+mcp-servers = ["models-mcp"]   # the script an MCP client starts, listed under the project's name
+```
+
+A name that is no script of the project, a value that is no list of names, or more than one server in a
+project is refused, naming the file and the line. The commands are absolute venv paths, which
 is why both files are gitignored and regenerated per machine — `aisland setup` writes them
 after the editable installs, and each has a standalone command:
 

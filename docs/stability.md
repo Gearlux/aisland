@@ -26,7 +26,7 @@ and what to do about it. A patch release (0.1.0 → 0.1.1) changes none of it.
     adds a service of its own, a project's service of that name is refused from that release on, and its CHANGELOG
     says so;
   - `[tool.aisland.sys-dependencies]` (`brew`, `userspace`) and `[tool.aisland]` `manual-extras` and
-    `click-commands` — [the workspace page](workspace.md);
+    `click-commands` — [the workspace page](workspace.md) — and `mcp-servers` — [the MCP page](mcp.md);
   - the entry point group `aisland.plugins`: a class of kind `service` and what aisland hands it, `ctx.name`,
     `ctx.workspace`, `ctx.workspace_name`, `ctx.data_dir`, `ctx.port`, `ctx.background`, `ctx.options`, `ctx.run`,
     `ctx.write_env`, `ctx.read_env`, `ctx.ports`, `ctx.echo`, `ctx.fail`, `ctx.choose_command`. The contract has a

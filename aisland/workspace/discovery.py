@@ -10,6 +10,7 @@ asks "which frameworks?" before the project that defines that question is instal
     [tool.aisland]
     manual-extras = ["remote"]               # extras setup installs only when named: never by blank, -y or --all
     click-commands = ["acme"]                # scripts of [project.scripts] that are click commands: completed
+    mcp-servers = ["acme-mcp"]               # the script of [project.scripts] an MCP client starts: listed
 
     [tool.aisland.service.aim]               # a service the project needs, run by aisland's supervisor
     command = ["aim", "up", "--repo", "{data}", "--port", "{port}"]
@@ -160,6 +161,8 @@ class Discovery:
     system_tools: List[SystemTool] = field(default_factory=list)
     #: The programs the projects declare as click commands (``[tool.aisland] click-commands``), each once.
     click_commands: List[str] = field(default_factory=list)
+    #: Each project's MCP server, by the project's name: the script it declares (``[tool.aisland] mcp-servers``).
+    mcp_servers: Dict[str, str] = field(default_factory=dict)
 
 
 # --- stage 1 --------------------------------------------------------------------------------------------------------
@@ -284,6 +287,32 @@ def _click_commands(projects: List[_ProjectTable], found: Discovery) -> None:
                 found.click_commands.append(name)
 
 
+def _mcp_servers(projects: List[_ProjectTable], found: Discovery) -> None:
+    """Each ``[tool.aisland] mcp-servers``: the one script of the project's own ``[project.scripts]`` an MCP client
+    starts, which setup lists in the clients' files under the project's name. Declared, never guessed: a server's
+    module may be named anything, and may reach the SDK through a framework of its own."""
+    for project, path, text, data in projects:
+        tool = data.get("tool", {}).get("aisland", {})
+        if "mcp-servers" not in tool:
+            continue
+        header = table_line(text, "tool", "aisland")
+        where = Where(path, key_line(text, header, "mcp-servers") if header else None)
+        names = _strings(tool["mcp-servers"])
+        if names is None:
+            raise DeclarationError(f'{where}: mcp-servers must be a list of script names, as ["acme-mcp"]')
+        scripts = data.get("project", {}).get("scripts", {})
+        for name in names:
+            if name not in scripts:
+                raise DeclarationError(f"{where}: {project} declares no script {name!r} in [project.scripts]")
+        if len(names) > 1:
+            raise DeclarationError(
+                f"{where}: {project} declares {len(names)} MCP servers, and an MCP client knows a project's server by "
+                "the project's name: declare one"
+            )
+        if names:
+            found.mcp_servers[project] = names[0]
+
+
 def _system_tools(projects: List[_ProjectTable], found: Discovery) -> None:
     """Each project's ``[tool.aisland.sys-dependencies]``: ``brew`` and ``userspace`` lists of tool names, a userspace
     tool one aisland can download. Refused here, before anything is installed — the installer would otherwise skip a
@@ -374,6 +403,7 @@ def discover(root: Path) -> Discovery:
     _selections(projects, found)
     _manual_extras(projects)
     _click_commands(projects, found)
+    _mcp_servers(projects, found)
     _services(projects, found)
     _plugins(projects, found)
     _system_tools(projects, found)

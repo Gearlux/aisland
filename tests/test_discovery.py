@@ -557,3 +557,32 @@ def test_a_click_command_that_is_no_script_of_the_project_is_refused_naming_its_
 ) -> None:
     root = _workspace(tmp_path, {"tools": _SCRIPTS + f"[tool.aisland]\n{declaration}\n"})
     assert _refusal(root) == f"{root / 'tools' / 'pyproject.toml'}:9: {message}"
+
+
+# --- MCP servers -----------------------------------------------------------------------------------------------------
+
+_MCP = '[project]\nname = "tools"\n\n[project.scripts]\ntools-mcp = "tools.web.mcp_server:main"\ntool = "tools.cli:main"\n\n'
+
+
+def test_a_projects_mcp_server_is_the_script_it_declares(tmp_path: Path) -> None:
+    """Declared, never guessed: the module may be named anything and reach the SDK through any framework."""
+    root = _workspace(tmp_path, {"tools": _MCP + '[tool.aisland]\nmcp-servers = ["tools-mcp"]\n'})
+    assert discovery.discover(root).mcp_servers == {"tools": "tools-mcp"}
+
+
+@pytest.mark.parametrize(
+    "declaration, message",
+    [
+        ('mcp-servers = "tools-mcp"', 'mcp-servers must be a list of script names, as ["acme-mcp"]'),
+        ('mcp-servers = ["missing"]', "tools declares no script 'missing' in [project.scripts]"),
+        (
+            'mcp-servers = ["tools-mcp", "tool"]',
+            "tools declares 2 MCP servers, and an MCP client knows a project's server by the project's name: declare one",
+        ),
+    ],
+)
+def test_an_mcp_server_that_is_not_one_script_of_the_project_is_refused_naming_its_line(
+    tmp_path: Path, declaration: str, message: str
+) -> None:
+    root = _workspace(tmp_path, {"tools": _MCP + f"[tool.aisland]\n{declaration}\n"})
+    assert _refusal(root) == f"{root / 'tools' / 'pyproject.toml'}:9: {message}"

@@ -1,13 +1,13 @@
 import shutil
 
-"""The workspace's MCP servers are DISCOVERED and registered with every MCP client we use.
+"""The workspace's MCP servers are DECLARED by their projects and registered with every MCP client we use.
 
-Discovery is a `<pkg>.server:main` console script whose module imports the MCP SDK's server
-package (`mcp.server`) — a class-name check (`FastMCP`) went stale with the SDK-2.x rename and
-silently dropped app and never saw annotaide (measured 2026-09-05: a regeneration listed
-navigaitor alone). One server map feeds two client files, both gitignored because their
-commands are absolute venv paths: `.gemini/settings.json` (Gemini CLI) and `.mcp.json`
-(Claude Code's project-scoped servers).
+A server is the script a project names in `[tool.aisland] mcp-servers`, never one guessed from its module: a
+class-name check (`FastMCP`) went stale with the SDK-2.x rename (measured 2026-09-05: a regeneration listed
+navigaitor alone), and the check that replaced it — a `<pkg>.server:main` whose module names `mcp.server` — missed
+the two servers built on a framework that imports the SDK for them (2026-11-28). One server map feeds two client
+files, both gitignored because their commands are absolute venv paths: `.gemini/settings.json` (Gemini CLI) and
+`.mcp.json` (Claude Code's project-scoped servers).
 """
 
 import json
@@ -29,13 +29,17 @@ from tests.workspace_layout import needs_workspace
 __all__ = ["stubbed_setup"]  # the fixture that runs `aisland setup` with its machine steps stubbed
 
 
-def _project(root: Path, name: str, script: str, module_text: str) -> None:
+def _project(
+    root: Path, name: str, script: str, module_text: str, module: str = "server", declared: bool = True
+) -> None:
     pkg = name.replace("-", "_")
     (root / name / pkg).mkdir(parents=True)
+    declaration = f'\n[tool.aisland]\nmcp-servers = ["{script}"]\n' if declared else ""
     (root / name / "pyproject.toml").write_text(
-        f'[project]\nname = "{name}"\nversion = "0.1.0"\n\n[project.scripts]\n{script} = "{pkg}.server:main"\n'
+        f'[project]\nname = "{name}"\nversion = "0.1.0"\n\n[project.scripts]\n{script} = "{pkg}.{module}:main"\n'
+        + declaration
     )
-    (root / name / pkg / "server.py").write_text(module_text)
+    (root / name / pkg / f"{module}.py").write_text(module_text)
 
 
 @pytest.fixture()
@@ -44,23 +48,40 @@ def fake_workspace(tmp_path: Path) -> Path:
     root.mkdir()
     _project(root, "modern", "modern-mcp", "from mcp.server.mcpserver import MCPServer\n\ndef main():\n    pass\n")
     _project(root, "legacy", "legacy", "from mcp.server.fastmcp import FastMCP\n\ndef main():\n    pass\n")
-    _project(root, "webby", "webby-mcp", "from flask import Flask\n\ndef main():\n    Flask(__name__).run()\n")
+    _project(
+        root,
+        "webby",
+        "webby-mcp",
+        "from flask import Flask\n\ndef main():\n    Flask(__name__).run()\n",
+        declared=False,
+    )
     return root
 
 
 class TestDiscovery:
-    def test_a_server_is_a_script_whose_module_imports_the_sdks_server_package(self, fake_workspace: Path) -> None:
+    def test_a_server_is_the_script_its_project_declares(self, fake_workspace: Path) -> None:
         venv_bin = fake_workspace / ".venv" / "bin"
         servers = discover_mcp_servers(fake_workspace, venv_bin)
-        assert set(servers) == {"modern", "legacy"}, "both SDK spellings are servers; the Flask module is not"
+        assert set(servers) == {"modern", "legacy"}, "the two declared servers; webby declares none"
         assert servers["modern"] == {"command": str(venv_bin / "modern-mcp")}
         assert servers["legacy"] == {"command": str(venv_bin / "legacy")}
+
+    def test_a_declared_server_is_listed_whatever_its_module_is_named_or_imports(self, tmp_path: Path) -> None:
+        """A server built on a framework that imports the SDK for it, in a module not named `server`."""
+        _project(tmp_path, "app", "app-mcp", "from framework.mcp import make_server\n", module="mcp_server")
+        assert discover_mcp_servers(tmp_path, tmp_path / "bin") == {
+            "app": {"command": str(tmp_path / "bin" / "app-mcp")}
+        }
+
+    def test_an_undeclared_script_is_no_server_even_one_whose_module_imports_the_sdk(self, tmp_path: Path) -> None:
+        _project(tmp_path, "quiet", "quiet-mcp", "from mcp.server.mcpserver import MCPServer\n", declared=False)
+        assert discover_mcp_servers(tmp_path, tmp_path / "bin") == {}
 
     @needs_workspace
     def test_the_real_workspace_lists_every_mcp_server_it_ships(self) -> None:
         root = get_workspace_root()
         servers = discover_mcp_servers(root, root / ".venv" / "bin")
-        expected = {"annotaide", "navigaitor"}
+        expected = {"aisland", "annotaide", "curaitor", "navigaitor"}
         assert expected <= set(servers), sorted(servers)
         for name, entry in servers.items():
             assert Path(entry["command"]).is_absolute(), name

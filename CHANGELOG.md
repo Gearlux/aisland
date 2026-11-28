@@ -40,6 +40,10 @@ next release: it reads `- Unreleased` until the release dates it.
 - **A harness set that lives in the workspace — a project's or a folder's — is linked**, from a wheel too: a copy kept
   an edit made through the workspace's `.agents/` from reaching the set
   ([harness](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/harness.md#agent-commands-and-rules-in-every-workspace-the-harness)).
+- **A project's MCP server is declared, never guessed.** It is the script it names in `[tool.aisland] mcp-servers`;
+  aisland no longer reads a `<pkg>.server:main` module for `mcp.server`, a guess that missed every server built on
+  a framework that imports the SDK for it. A project whose server the clients' files should list adds the one line
+  ([mcp](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/mcp.md#mcp-client-configuration-aisland-mcp)).
 
 ### Fixed
 - **`workspace.toml`'s how-to no longer goes stale.** `aisland setup` rewrote the file only when a row changed, so a
