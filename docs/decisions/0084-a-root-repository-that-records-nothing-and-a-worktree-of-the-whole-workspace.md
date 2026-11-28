@@ -72,7 +72,10 @@ out what it edits as it goes); a separate venv per worktree (the installs of eve
 - Claude Code does not run the `WorktreeRemove` hook for a subagent's worktree: those stay until
   `aisland workspace worktree remove`, and `list` shows them.
 - A worktree's `PYTHONPATH` is the project folders, as the editor's `extraPaths`; a project whose package sits elsewhere
-  (a `src/` layout) still imports the main checkout's.
+  (a `src/` layout) still imports the main checkout's, and so does a subpackage one project adds to another's package:
+  its editable install maps it to the main checkout. Measured in a worktree of the workspace aisland is developed in:
+  13 of 16 packages came from the worktree; the three that did not were the `datasets` family's subpackages. Rewriting
+  the editable installs' paths in a worktree `sitecustomize` brought all 16 into the worktree, and was left for later.
 
 ## Example
 

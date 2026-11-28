@@ -56,8 +56,9 @@ Then start a session at the root in a worktree: turn on **Worktree** in the desk
   root project, so an edit of `TASKS.md` there lands on its branch.
 - **The workspace's venv, `.env`, MCP servers, shell file, rules and Claude Code settings** are links to the
   workspace's own.
-- **The worktree's code is what runs.** The venv's installs point at the main checkouts, so a session in a worktree
-  gets the worktree's project folders first on its `PYTHONPATH` (the `SessionStart` hook). In a shell of your own:
+- **The worktree's projects come first.** The venv's installs point at the main checkouts, so a session in a worktree
+  gets the worktree's project folders first on its `PYTHONPATH` (the `SessionStart` hook); see the limits below for
+  what still imports the main checkouts. In a shell of your own:
 
   ```bash
   eval "$(aisland workspace worktree env)"
@@ -114,5 +115,7 @@ Each verb takes `--hook`, which reads the JSON Claude Code hands a hook on stdin
 - Inside a worktree the git aliases still name the workspace's root: `git status-all` typed in a worktree's project
   shows the main checkouts.
 - Claude Code keeps a subagent's worktree when the subagent ends; `list` shows it, `remove` takes it away.
-- A worktree's `PYTHONPATH` lists the project folders, as the editor's `extraPaths` do; a project whose package lives
-  elsewhere in its folder (a `src/` layout) still imports the main checkout's.
+- A worktree's `PYTHONPATH` lists the project folders, as the editor's `extraPaths` do. Two kinds of package still
+  import the main checkout's code: a project whose package lives elsewhere in its folder (a `src/` layout), and a
+  subpackage one project adds to another project's package (`acme.extra`, shipped by `acme-extra` into `acme`), which
+  the venv's editable install maps to the main checkout.
