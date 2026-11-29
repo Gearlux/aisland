@@ -39,7 +39,9 @@ def test_a_test_marked_real_workspace_gets_the_checkouts_workspace() -> None:
 
 @needs_workspace
 def test_a_test_of_the_real_workspaces_facts_gets_it_too() -> None:
-    assert (locations.workspace_root() / ".gitmodules").is_file()
+    """Every aisland workspace writes itself down in `workspace.toml`, a workspace of submodules and one with a root
+    project alike."""
+    assert (locations.workspace_root() / "workspace.toml").is_file()
 
 
 def test_the_refusal_is_no_error_aisland_catches() -> None:

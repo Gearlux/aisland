@@ -64,9 +64,11 @@ def test_outermost_git_when_no_tasks_md(tmp_path: Path, monkeypatch: pytest.Monk
 
 
 @needs_workspace
-def test_live_workspace_root_is_the_superproject() -> None:
-    """Unmonkeypatched: the real checkout resolves to the dir holding .gitmodules."""
+def test_live_workspace_root_is_the_workspace_that_lists_aisland() -> None:
+    """Unmonkeypatched: the real checkout resolves to the workspace listing it — a workspace of submodules or one with
+    a root project, which holds no .gitmodules — never to the aisland project, which has a TASKS.md of its own."""
     root = projects.get_workspace_root()
-    assert (root / ".gitmodules").is_file()
+    assert root == locations.listing_workspace(Path(locations.__file__).resolve().parents[1])
+    assert (root / "workspace.toml").is_file()
     assert (root / "TASKS.md").exists()
     assert root.name != "aisland"

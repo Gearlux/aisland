@@ -12,14 +12,13 @@ files, both gitignored because their commands are absolute venv paths: `.gemini/
 
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
 from typing import List
 
 import pytest
 
-from aisland import failures
+from aisland import failures, locations
 from aisland.setup import manager, mcp_config
 from aisland.setup.mcp_config import discover_mcp_servers, write_gemini_settings, write_mcp_json
 from aisland.workspace.projects import get_workspace_root
@@ -286,7 +285,14 @@ class TestTheWiring:
         assert set(mcp.commands) >= {"gemini", "claude"}  # type: ignore[attr-defined]
 
     @needs_workspace
-    def test_both_generated_files_are_gitignored_at_the_workspace_root(self) -> None:
-        ignored = (get_workspace_root() / ".gitignore").read_text()
-        assert re.search(r"^/\.gemini/settings\.json$", ignored, re.M)
-        assert re.search(r"^/\.mcp\.json$", ignored, re.M)
+    def test_neither_generated_file_can_be_committed_at_the_workspace_root(self) -> None:
+        """Both hold absolute venv paths, so neither is ever a file of the root's repository: its git ignores them (a
+        `.gitignore` line in a workspace of submodules, `/*` in the root repository beside a root project), or the
+        root is no repository at all."""
+        root = get_workspace_root()
+        if not (root / ".git").exists():
+            assert locations.rooted(root), "a workspace root that is no repository is one with a root project"
+            return
+        for name in (".gemini/settings.json", ".mcp.json"):
+            ignored = subprocess.run(["git", "check-ignore", "--no-index", "-q", name], cwd=root)
+            assert ignored.returncode == 0, f"{name} is not ignored at {root}"
