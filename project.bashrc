@@ -46,6 +46,12 @@ case ":$PATH:" in
     *":$_aisland_home/bin:"*) ;;
     *) export PATH="$_aisland_home/bin:$PATH" ;;
 esac
+if [ -d "${CARGO_HOME:-$HOME/.cargo}/bin" ]; then
+    case ":$PATH:" in
+        *":${CARGO_HOME:-$HOME/.cargo}/bin:"*) ;;
+        *) export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH" ;;
+    esac
+fi
 unset _aisland_home
 
 # Quick jump back to the workspace root from any subdirectory.

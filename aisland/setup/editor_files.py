@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from aisland import atomic, console, editor, envfile, failures, git_exclude, locations
 from aisland.paths import SERVICES_DIR
 from aisland.venv import venv_bin
+from aisland.workspace import root_project
 from aisland.workspace.model import Workspace
 from aisland.workspace.projects import ProjectMetadata, dependency_order, get_workspace_name
 
@@ -66,7 +67,13 @@ def write_pyrightconfig(workspace_root: Path, projects: List[ProjectMetadata]) -
     # The root's analysis leaves out every project inside it: the workspace file lists each project as a folder
     # of its own, whose analysis covers it, and the root's reading them again ran Pylance out of memory. Their
     # imports still resolve through `extraPaths`. A project outside the workspace holds no file of the root's.
-    inside = [path for path in extra_paths if path.split(os.sep, 1)[0] != os.pardir]
+    inside_set = {path for path in extra_paths if path.split(os.sep, 1)[0] != os.pardir}
+    own = root_project.find(workspace_root)
+    if own is not None:
+        own_rel = os.path.relpath(own, workspace_root)
+        if own_rel.split(os.sep, 1)[0] != os.pardir:
+            inside_set.add(own_rel)
+    inside = sorted(inside_set)
     config = {
         "venvPath": ".",
         "venv": ".venv",
@@ -236,15 +243,19 @@ def _terminal_shell(path: str) -> str:
     return shutil.which("bash") or path
 
 
-def _code_workspace_settings(name: str) -> Dict[str, Any]:  # Any: VS Code's settings JSON
+def _code_workspace_settings(
+    name: str, folder_name: Optional[str] = None
+) -> Dict[str, Any]:  # Any: VS Code's settings JSON
     """The template's settings and extensions for the workspace ``name`` on this machine.
 
-    The template names the workspace `WORKSPACE`: every `${workspaceFolder:WORKSPACE}` and the `WORKSPACE-bash`
-    profile name become the workspace's own name, so they resolve in a workspace of any name. This platform's terminal profiles keep their shell when the machine has it and take the bash on
-    PATH when it does not; the other platform's profiles are left as written.
+    The template names the workspace `WORKSPACE`: every `${workspaceFolder:WORKSPACE}` becomes ``folder_name`` (``name``
+    unless another folder in the workspace already takes ``name``, in which case ``<name>_workspace``), while the
+    `WORKSPACE-bash` profile name keeps ``name``. This platform's terminal profiles keep their shell when the machine
+    has it and take the bash on PATH when it does not; the other platform's profiles are left as written.
     """
+    workspace_folder = folder_name or name
     text = CODE_WORKSPACE_TEMPLATE.read_text()
-    text = text.replace(f"${{workspaceFolder:{_TEMPLATE_WORKSPACE}}}", f"${{workspaceFolder:{name}}}")
+    text = text.replace(f"${{workspaceFolder:{_TEMPLATE_WORKSPACE}}}", f"${{workspaceFolder:{workspace_folder}}}")
     text = text.replace(f'"{_TEMPLATE_WORKSPACE}-bash"', json.dumps(f"{name}-bash"))
     settings: Dict[str, Any] = json.loads(text)  # Any: as the return's
     key = _PROFILE_PLATFORMS.get(platform.system())
@@ -258,19 +269,28 @@ def write_code_workspace(workspace_root: Path) -> Optional[Path]:
     """Write this machine's VS Code workspace file. Returns its path when the content changed, else None.
 
     Generated and gitignored like ``pyrightconfig.json``: the folder list follows what is checked out HERE, so a
-    per-machine source override shows in the editor without dirtying a tracked file. Folders: the workspace, then
-    every project with a checkout in dependency order (sorted by folder name first, so the disk's listing order
-    never reorders it), then loggair's log folder when it exists. A project a link in the workspace's root names
-    (``ml -> machine_learning``) shows under that short name (:func:`aisland.locations.alias_names`), its path still the
-    real folder. Settings and extensions come from
-    :data:`CODE_WORKSPACE_TEMPLATE`, with this machine's editor theme and colours over them (:mod:`aisland.editor`).
+    per-machine source override shows in the editor without dirtying a tracked file. Folders: the workspace (named
+    ``<name>_workspace`` when a root project or project folder already takes ``<name>``, so ``${workspaceFolder:…}``
+    references never collide), the root project when the workspace has one, then every project with a checkout in
+    dependency order (sorted by folder name first, so the disk's listing order never reorders it), then loggair's log
+    folder when it exists. A project a link in the workspace's root names (``ml -> machine_learning``) shows under that
+    short name (:func:`aisland.locations.alias_names`), its path still the real folder. Settings and extensions come
+    from :data:`CODE_WORKSPACE_TEMPLATE`, with this machine's editor theme and colours over them (:mod:`aisland.editor`).
     An unchanged file is not rewritten, so VS Code does not reload it.
     """
     name = get_workspace_name(workspace_root)
     projects = Workspace(workspace_root).metadata
     short_names = locations.alias_names(workspace_root)
-    folders = [{"name": name, "path": "."}]
-    folders += [
+    other_folders: List[Dict[str, str]] = []
+    own = root_project.find(workspace_root)
+    if own is not None and own.is_dir():
+        other_folders.append(
+            {
+                "name": short_names.get(own.resolve(), own.name),
+                "path": os.path.relpath(own, workspace_root),
+            }
+        )
+    other_folders += [
         {
             "name": short_names.get(p["path"].resolve(), p["path"].name),
             "path": os.path.relpath(p["path"], workspace_root),
@@ -279,9 +299,13 @@ def write_code_workspace(workspace_root: Path) -> Optional[Path]:
     ]
     log_dir = _loggair_log_dir(workspace_root)
     if log_dir is not None and log_dir.is_dir():
-        folders.append({"name": log_dir.name, "path": os.path.relpath(log_dir, workspace_root)})
+        other_folders.append({"name": log_dir.name, "path": os.path.relpath(log_dir, workspace_root)})
 
-    document = {"folders": folders, **_code_workspace_settings(name)}
+    taken = {entry["name"] for entry in other_folders}
+    root_folder_name = f"{name}_workspace" if name in taken else name
+    folders = [{"name": root_folder_name, "path": "."}, *other_folders]
+
+    document = {"folders": folders, **_code_workspace_settings(name, folder_name=root_folder_name)}
     # This machine's theme and colours (`aisland workspace theme|color`), kept in .git/config, never the template.
     document["settings"].update(editor.workspace_settings(editor.read_choice(workspace_root)))
     text = _CODE_WORKSPACE_HEADER + json.dumps(document, indent=4) + "\n"

@@ -35,8 +35,9 @@ aisland doctor
 #   ✓ tunnel-relay     no tunnel configured here (nothing in ~/.aisland/tunnel)
 #   ✓ tunnel-connect   `aisland tunnel connect` not used here (nothing in ~/.aisland/tunnel)
 #   ✓ pylance-memory   Pylance ran out of memory at 2026-01-12 09:00:00 and runs on its own Node.js since 2026-01-12 09:08:00
+#   ✓ rust-toolchain   rustc 1.100.0; cargo 1.100.0; rustfmt and clippy ready (lib)
 #
-# All 10 checks passed.
+# All 11 checks passed.
 ```
 
 It exits non-zero when a check fails, so it works as a CI preflight step. The checks run side by side, so a run
@@ -56,6 +57,7 @@ answers. Current checks:
 | `tunnel-relay` | A machine that has used `aisland tunnel` reaches the relay the tunnel dials out to (probed only there) | The tunnel starts, logs nothing useful and never appears in the editor; the fix line is the `curl` that confirms it |
 | `tunnel-connect` | A machine that has used `aisland tunnel connect` has `devtunnel` on PATH, `msgpack` (the `[connect]` extra) and a signed-in `devtunnel` (checked only there; offline, it passes with a note) | `connect` stops with `No 'devtunnel' command found`, `needs msgpack` or `devtunnel is not signed in`; the fix line installs or signs in |
 | `pylance-memory` | VS Code's Python language server, Pylance, has not run out of memory in the newest window opened on this workspace — or has started on a Node.js of its own since (read from that window's `Python Language Server.log` under VS Code's `logs` folder; a machine with no such log passes with a note) | No completion, no hover, *Go to Symbol in Workspace* finds nothing; the log repeats `FATAL ERROR: … JavaScript heap out of memory` every half minute or so. The fix line adds `"python.analysis.nodeExecutable": "auto"` to the User settings — never the workspace file: VS Code ignores a machine-scoped setting there — and, when it crashed on its own Node.js too, a larger heap through `"python.analysis.nodeArguments"` |
+| `rust-toolchain` | When any active project in the workspace holds a `Cargo.toml`, `rustc`, `cargo`, `rustfmt`, and `clippy` run cleanly (including `${CARGO_HOME:-~/.cargo}/bin`; passes with a note when no project holds Rust) | `aisland check cargo` or local Jenkins' `Rustfmt` / `Clippy` / `Rust Tests` stage fails with `cargo: command not found`, `rustup could not choose a version`, or missing `rustfmt`/`clippy` components; the fix line installs Rust (`brew install rust` or `rustup`) or adds the missing `rustup` toolchain/components |
 
 Every check is cheap and read-only, and reports one specific skew with the command that fixes it.
 

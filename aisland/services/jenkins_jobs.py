@@ -16,7 +16,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
-from aisland import atomic, console, failures, gitcmd, locations
+from aisland import atomic, console, failures, gitcmd
+from aisland.ci import ci_scaffold
 from aisland.ci import jenkins_job_config as job_config
 from aisland.errors import AislandError
 from aisland.services import jenkins_settings
@@ -86,7 +87,7 @@ def _projects_to_seed(workspace_root: Path, project_name: Optional[str], local: 
             raise AislandError(f"Project '{project_name}' does not have a Jenkinsfile.local at its root.")
         return [project_path]
     jenkinsfile = "Jenkinsfile.local" if local else "Jenkinsfile"
-    return [p for p in locations.project_folders(workspace_root) if (p / jenkinsfile).exists()]
+    return [p for p in ci_scaffold.scaffolder_folders(workspace_root) if (p / jenkinsfile).exists()]
 
 
 def _seed_project_job(home: Path, jobs_dir: Path, project_path: Path, local: bool) -> None:

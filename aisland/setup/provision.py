@@ -21,16 +21,20 @@ one — or on a "no" — the command refuses with the line that installs it, hav
 
 from __future__ import annotations
 
+import os
 import platform
+import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
-from aisland import console, paths, probe
+from aisland import console, failures, paths, probe
 from aisland.errors import AislandError
 from aisland.setup import installers
 from aisland.userspace_tools import USERSPACE_TOOLS
 from aisland.workspace import discovery
+from aisland.workspace import rust as workspace_rust
 from aisland.workspace.discovery import ToolKind
 
 #: aisland's own tools, by how they are installed:
@@ -200,3 +204,99 @@ def ask_to_install(name: str) -> None:
         installers.install_brew_packages({_formula(name)})
     else:
         installers.install_userspace_tool(name)
+
+
+RUSTUP_INSTALL = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y"
+
+
+def _cargo_bin_dir() -> Path:
+    return workspace_rust.cargo_bin_dir()
+
+
+def rust_install_remedy(platform_name: Optional[str] = None) -> str:
+    """Copy-pasteable command to install a working Rust toolchain on this platform."""
+    is_macos = (platform_name == "darwin") if platform_name is not None else (platform.system() == "Darwin")
+    if is_macos:
+        return f"brew install rust   # or: {RUSTUP_INSTALL}"
+    return RUSTUP_INSTALL
+
+
+def _run_rust_cmd(argv: List[str], env: Dict[str, str], timeout: float) -> Tuple[bool, str]:
+    try:
+        completed = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return False, f"did not finish within {timeout:g} s"
+    except OSError as exc:
+        return False, str(exc)
+    if completed.returncode == 0:
+        lines = [ln.strip() for ln in completed.stdout.splitlines() if ln.strip()]
+        return True, lines[0] if lines else argv[0]
+    err_lines = [ln.strip() for ln in (completed.stderr or completed.stdout).splitlines() if ln.strip()]
+    return False, err_lines[0] if err_lines else f"exit code {completed.returncode}"
+
+
+def probe_rust_toolchain(
+    projects: Sequence[str],
+    *,
+    cargo_bin: Optional[Path] = None,
+    timeout: float = 30.0,
+    platform_name: Optional[str] = None,
+) -> Tuple[bool, str, str]:
+    """Check ``rustc``, ``cargo``, ``rustfmt`` and ``clippy`` for ``projects``; returns ``(ok, detail, remedy)``."""
+    projects_str = ", ".join(projects)
+    path_parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    extra_bin = cargo_bin if cargo_bin is not None else _cargo_bin_dir()
+    if extra_bin.is_dir() and str(extra_bin) not in path_parts:
+        path_parts.append(str(extra_bin))
+    effective_path = os.pathsep.join(path_parts)
+    env = {**os.environ, "PATH": effective_path}
+    install_remedy = rust_install_remedy(platform_name)
+
+    cargo_path = shutil.which("cargo", path=effective_path)
+    rustc_path = shutil.which("rustc", path=effective_path)
+    if cargo_path is None or rustc_path is None:
+        missing = "cargo" if cargo_path is None else "rustc"
+        return False, f"{missing} is not on PATH (needed by {projects_str})", install_remedy
+
+    rustup_path = shutil.which("rustup", path=effective_path)
+    ok_rustc, out_rustc = _run_rust_cmd([rustc_path, "--version"], env, timeout)
+    if not ok_rustc:
+        remedy = "rustup default stable && rustup component add rustfmt clippy" if rustup_path else install_remedy
+        return False, f"`rustc --version` failed (needed by {projects_str}): {out_rustc}", remedy
+
+    ok_cargo, out_cargo = _run_rust_cmd([cargo_path, "--version"], env, timeout)
+    if not ok_cargo:
+        remedy = "rustup default stable && rustup component add rustfmt clippy" if rustup_path else install_remedy
+        return False, f"`cargo --version` failed (needed by {projects_str}): {out_cargo}", remedy
+
+    missing_components: List[str] = []
+    first_err = ""
+    for comp_name, subcmd in (("rustfmt", "fmt"), ("clippy", "clippy")):
+        ok_comp, out_comp = _run_rust_cmd([cargo_path, subcmd, "--version"], env, timeout)
+        if not ok_comp:
+            missing_components.append(comp_name)
+            if not first_err:
+                first_err = out_comp
+    if missing_components:
+        remedy = "rustup component add rustfmt clippy" if rustup_path else install_remedy
+        return (
+            False,
+            f"missing {', '.join(missing_components)} component(s) (needed by {projects_str}): {first_err}",
+            remedy,
+        )
+
+    return True, f"{out_rustc}; {out_cargo}; rustfmt and clippy ready ({projects_str})", ""
+
+
+def check_rust_projects(root: Path) -> None:
+    """During ``aisland setup``, verify that active Rust projects have a working toolchain without installing a second
+    conflicting toolchain over an existing ``rustup`` or Homebrew install."""
+    projects = workspace_rust.active_rust_projects(root)
+    if not projects:
+        return
+    ok, detail, remedy = probe_rust_toolchain(projects, cargo_bin=_cargo_bin_dir())
+    if ok:
+        summary = detail.rsplit(" (", 1)[0]
+        console.echo(f"==> Rust toolchain ready for {', '.join(projects)} ({summary})")
+    else:
+        failures.warn(f"  - Warning: {detail}. Install before running Rust checks or local Jenkins: {remedy}")

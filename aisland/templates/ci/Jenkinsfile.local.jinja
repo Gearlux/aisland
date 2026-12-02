@@ -1,6 +1,6 @@
 
 <% include '_limited.groovy.jinja' %>
-pipeline {
+<% if stack == 'rust' %><% include '_local_rust_only_jenkinsfile.groovy.jinja' %><% else %>pipeline {
     agent {
         node {
             label 'built-in'
@@ -30,7 +30,7 @@ pipeline {
                 // This pipeline installs nothing: it tests the checkout against the workspace venv
                 // exactly as `aisland setup` left it. A missing dependency means `aisland setup`
                 // has not run since it was added — run it, never an install step here.
-                <% include '_venv_check.groovy.jinja' %>
+                <% include '_venv_check.groovy.jinja' %><% if rust_folders %><% include '_rust_init.groovy.jinja' %><% endif %>
             }
         }
 
@@ -191,7 +191,8 @@ with open('isort-checkstyle.xml', 'w') as f:
                             }
                         }
                     }
-                }
+                }<% if rust_folders %>
+<% include '_rust_gates.groovy.jinja' %><% endif %>
             }
         }
 
@@ -225,7 +226,7 @@ with open('isort-checkstyle.xml', 'w') as f:
                 }
             }
         }
-<% if slow_tests %><% include '_local_slow_stage.groovy.jinja' %><% endif %><% if node_tests %><% include '_local_node_stage.groovy.jinja' %><% endif %>
+<% if slow_tests %><% include '_local_slow_stage.groovy.jinja' %><% endif %><% if node_tests %><% include '_local_node_stage.groovy.jinja' %><% endif %><% if rust_folders %><% include '_local_rust_tests_stage.groovy.jinja' %><% endif %>
         stage('Verify Examples') {
             steps {
                 limited('Verify Examples', <[ stage_limits['Verify Examples'] ]>) {
@@ -249,7 +250,8 @@ with open('isort-checkstyle.xml', 'w') as f:
                     '''
                 }
             }
-        }
+        }<% if rust_folders %>
+<% include '_local_rust_examples_stage.groovy.jinja' %><% endif %>
 
         stage('Verify Notebooks') {
             when {
@@ -289,4 +291,4 @@ with open('isort-checkstyle.xml', 'w') as f:
             echo '<[ title ]> build failed. Please check linting or test failures.'
         }
     }
-}
+}<% endif %>

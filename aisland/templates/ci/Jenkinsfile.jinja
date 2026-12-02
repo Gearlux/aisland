@@ -1,4 +1,4 @@
-pipeline {
+<% if stack == 'rust' %><% include '_rust_only_jenkinsfile.groovy.jinja' %><% else %>pipeline {
     agent any
 
     parameters {
@@ -30,7 +30,7 @@ pipeline {
                 // in the optional `[notebook]` extra when the project ships
                 // notebooks; absence is not an error.
                 sh "'${VENV_BIN}'/uv pip install -e .[notebook] 2>/dev/null || echo 'No [notebook] extras declared; continuing with defaults.'"
-                sh "'${VENV_BIN}'/uv pip install jupyter nbconvert"
+                sh "'${VENV_BIN}'/uv pip install jupyter nbconvert"<% if rust_folders %><% include '_rust_init.groovy.jinja' %><% endif %>
             }
         }
 
@@ -190,7 +190,8 @@ with open('isort-checkstyle.xml', 'w') as f:
                             }
                         }
                     }
-                }
+                }<% if rust_folders %>
+<% include '_rust_gates.groovy.jinja' %><% endif %>
             }
         }
 
@@ -222,7 +223,7 @@ with open('isort-checkstyle.xml', 'w') as f:
                 }
             }
         }
-<% if slow_tests %><% include '_slow_stage.groovy.jinja' %><% endif %><% if node_tests %><% include '_node_stage.groovy.jinja' %><% endif %>
+<% if slow_tests %><% include '_slow_stage.groovy.jinja' %><% endif %><% if node_tests %><% include '_node_stage.groovy.jinja' %><% endif %><% if rust_folders %><% include '_rust_tests_stage.groovy.jinja' %><% endif %>
         stage('Verify Examples') {
             steps {
                 echo 'Running project examples...'
@@ -244,7 +245,8 @@ with open('isort-checkstyle.xml', 'w') as f:
                     done
                 '''
             }
-        }
+        }<% if rust_folders %>
+<% include '_rust_examples_stage.groovy.jinja' %><% endif %>
 
         stage('Verify Notebooks') {
             when {
@@ -282,4 +284,4 @@ with open('isort-checkstyle.xml', 'w') as f:
             echo '<[ title ]> build failed. Please check linting or test failures.'
         }
     }
-}
+}<% endif %>

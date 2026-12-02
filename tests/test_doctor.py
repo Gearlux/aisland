@@ -446,6 +446,110 @@ class TestTunnelConnectCheck:
         assert "Unable to reach the tunnel service." in result.detail
 
 
+class TestRustToolchainCheck:
+    """`rust-toolchain` checks `rustc`, `cargo`, `rustfmt` and `clippy` whenever an active workspace project holds a
+    `Cargo.toml`, and passes with a note when none does."""
+
+    @staticmethod
+    def _rust_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, with_rust: bool = True) -> Path:
+        root = tmp_path / "acme"
+        (root / "lib").mkdir(parents=True)
+        (root / "lib" / "pyproject.toml").write_text('[project]\nname = "lib"\nversion = "0.1.0"\n')
+        if with_rust:
+            (root / "lib" / "rust").mkdir()
+            (root / "lib" / "rust" / "Cargo.toml").write_text('[package]\nname = "lib"\nversion = "0.1.0"\n')
+        monkeypatch.setattr(doctor.locations, "workspace_root", lambda: root)
+        monkeypatch.setattr(doctor.locations, "is_workspace", lambda folder, environ=os.environ: True)
+        return root
+
+    @staticmethod
+    def _bin(folder: Path, name: str, body: str) -> None:
+        script = folder / name
+        script.write_text("#!/bin/sh\n" + body + "\n")
+        script.chmod(0o755)
+
+    def test_passes_when_no_project_holds_rust(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._rust_workspace(tmp_path, monkeypatch, with_rust=False)
+        result = doctor.check_rust_toolchain()
+        assert result.ok is True
+        assert "Cargo not needed" in result.detail
+
+    def test_fails_when_cargo_is_missing(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._rust_workspace(tmp_path, monkeypatch)
+        bins = tmp_path / "bins"
+        bins.mkdir()
+        monkeypatch.setenv("PATH", str(bins))
+        monkeypatch.setattr(doctor, "_cargo_bin_dir", lambda: tmp_path / "no-cargo-home")
+
+        monkeypatch.setattr(doctor.sys, "platform", "darwin")
+        result_mac = doctor.check_rust_toolchain()
+        assert result_mac.ok is False
+        assert "cargo is not on PATH (needed by lib)" in result_mac.detail
+        assert "brew install rust" in result_mac.remedy
+
+        monkeypatch.setattr(doctor.sys, "platform", "linux")
+        result_linux = doctor.check_rust_toolchain()
+        assert result_linux.ok is False
+        assert "https://sh.rustup.rs" in result_linux.remedy
+
+    def test_fails_when_rustup_has_no_default_toolchain(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._rust_workspace(tmp_path, monkeypatch)
+        bins = tmp_path / "bins"
+        bins.mkdir()
+        self._bin(bins, "rustup", "echo 'rustup 1.28.0'")
+        self._bin(bins, "rustc", "echo 'error: rustup could not choose a version of rustc to run' >&2; exit 1")
+        self._bin(bins, "cargo", "echo 'error: rustup could not choose a version of cargo to run' >&2; exit 1")
+        monkeypatch.setenv("PATH", f"{bins}:/bin:/usr/bin")
+        monkeypatch.setattr(doctor, "_cargo_bin_dir", lambda: tmp_path / "no-cargo-home")
+
+        result = doctor.check_rust_toolchain()
+        assert result.ok is False
+        assert "rustup could not choose a version" in result.detail
+        assert result.remedy == "rustup default stable && rustup component add rustfmt clippy"
+
+    def test_fails_when_clippy_or_rustfmt_component_is_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._rust_workspace(tmp_path, monkeypatch)
+        bins = tmp_path / "bins"
+        bins.mkdir()
+        self._bin(bins, "rustup", "echo 'rustup 1.28.0'")
+        self._bin(bins, "rustc", "echo 'rustc 1.100.0'")
+        self._bin(
+            bins,
+            "cargo",
+            'case "$1" in --version) echo "cargo 1.100.0";; fmt) echo "rustfmt 1.11.0";; '
+            'clippy) echo "error: cargo-clippy is not installed" >&2; exit 1;; esac',
+        )
+        monkeypatch.setenv("PATH", f"{bins}:/bin:/usr/bin")
+        monkeypatch.setattr(doctor, "_cargo_bin_dir", lambda: tmp_path / "no-cargo-home")
+
+        result = doctor.check_rust_toolchain()
+        assert result.ok is False
+        assert "clippy" in result.detail and "lib" in result.detail
+        assert result.remedy == "rustup component add rustfmt clippy"
+
+    def test_passes_when_rustc_cargo_rustfmt_and_clippy_all_run(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._rust_workspace(tmp_path, monkeypatch)
+        bins = tmp_path / "bins"
+        bins.mkdir()
+        self._bin(bins, "rustc", "echo 'rustc 1.100.0'")
+        self._bin(
+            bins,
+            "cargo",
+            'case "$1" in --version) echo "cargo 1.100.0";; fmt) echo "rustfmt 1.11.0";; '
+            'clippy) echo "clippy 0.1.100";; esac',
+        )
+        monkeypatch.setenv("PATH", f"{bins}:/bin:/usr/bin")
+        monkeypatch.setattr(doctor, "_cargo_bin_dir", lambda: tmp_path / "no-cargo-home")
+
+        result = doctor.check_rust_toolchain()
+        assert result.ok is True
+        assert "rustc 1.100.0" in result.detail and "cargo 1.100.0" in result.detail and "lib" in result.detail
+
+
 class TestAProbeThatHangsIsGivenUp:
     """`aisland doctor` and the MCP server's `doctor` tool wait on every probe: one that never ends is named after
     `PROBE_SECONDS`, never waited on."""

@@ -1,4 +1,4 @@
-<# python_versions: the unit tests run on each (a matrix when there are several), every other job on the first #><% set pythons = variables['python_versions'].split() %><% set several = pythons|length > 1 %><% set unit_python = '${{ matrix.python }}' if several else pythons[0] %>name: <[ title ]> CI
+<# python_versions: the unit tests run on each (a matrix when there are several), every other job on the first #><% if stack == 'rust' %><% include '_gh_rust_only.yml.jinja' %><% else %><% set pythons = variables['python_versions'].split() %><% set several = pythons|length > 1 %><% set unit_python = '${{ matrix.python }}' if several else pythons[0] %>name: <[ title ]> CI
 
 on:
   push:
@@ -140,5 +140,6 @@ jobs:
           jupyter nbconvert --to notebook --execute \
             --output "/tmp/$(basename "$nb" .ipynb)-ci.ipynb" \
             "$nb"
-        done
+        done<% if rust_folders %>
+<% include '_gh_rust_jobs.yml.jinja' %><% endif %><% endif %>
 

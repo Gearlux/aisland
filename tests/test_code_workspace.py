@@ -96,6 +96,87 @@ def test_the_order_does_not_follow_the_order_the_disk_lists_folders_in(
     assert _paths(workspace) == expected
 
 
+def test_a_root_project_is_listed_first_and_disambiguates_a_matching_workspace_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When `<name>/` holds a root project `<name>/<name>/`, folder 0 takes `<name>_workspace` so
+    `${workspaceFolder:<name>_workspace}` resolves to `.` instead of colliding with the root project folder, while the
+    file name (`<name>.code-workspace`) and terminal profile (`<name>-bash`) keep `<name>`."""
+    root = tmp_path / "acme"
+    (root / "acme").mkdir(parents=True)
+    (root / "acme" / "workspace.toml").write_text(
+        '[workspace]\nformat = 1\nroot = "acme"\n\n'
+        '[project."acme"]\nurl = "git@example.com:acme/acme.git"\n\n'
+        '[project."loggair"]\nurl = "git@example.com:acme/loggair.git"\n'
+    )
+    (root / "workspace.toml").symlink_to("acme/workspace.toml")
+    _project(root, "loggair")
+    monkeypatch.setattr(editor_files, "_loggair_log_dir", lambda workspace_root: None)
+
+    out = editor_files.write_code_workspace(root)
+    assert out == root / "acme.code-workspace"
+    written = _read(root)
+    assert written["folders"] == [
+        {"name": "acme_workspace", "path": "."},
+        {"name": "acme", "path": "acme"},
+        {"name": "loggair", "path": "loggair"},
+    ]
+    settings = written["settings"]
+    assert settings["python.defaultInterpreterPath"] == "${workspaceFolder:acme_workspace}/.venv/bin/python"
+    assert settings["mypy-type-checker.cwd"] == "${workspaceFolder:acme_workspace}"
+    assert settings["terminal.integrated.cwd"] == "${workspaceFolder:acme_workspace}"
+    assert settings["python.envFile"] == "${workspaceFolder:acme_workspace}/.env"
+    assert settings["terminal.integrated.defaultProfile.osx"] == "acme-bash"
+    assert settings["terminal.integrated.profiles.osx"]["acme-bash"]["args"] == [
+        "--rcfile",
+        "${workspaceFolder:acme_workspace}/vscode-init-bash.sh",
+    ]
+
+
+def test_a_root_project_whose_name_differs_from_the_workspace_keeps_the_workspace_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In `work/` holding root project `acme/`, no folder shares `work`, so folder 0 stays `work`."""
+    root = tmp_path / "work"
+    (root / "acme").mkdir(parents=True)
+    (root / "acme" / "workspace.toml").write_text(
+        '[workspace]\nformat = 1\nroot = "acme"\n\n'
+        '[project."acme"]\nurl = "git@example.com:acme/acme.git"\n\n'
+        '[project."models"]\nurl = "git@example.com:acme/models.git"\n'
+    )
+    (root / "workspace.toml").symlink_to("acme/workspace.toml")
+    _project(root, "models")
+    monkeypatch.setattr(editor_files, "_loggair_log_dir", lambda workspace_root: None)
+
+    editor_files.write_code_workspace(root)
+    written = _read(root)
+    assert written["folders"] == [
+        {"name": "work", "path": "."},
+        {"name": "acme", "path": "acme"},
+        {"name": "models", "path": "models"},
+    ]
+    assert written["settings"]["python.defaultInterpreterPath"] == "${workspaceFolder:work}/.venv/bin/python"
+
+
+def test_a_project_folder_sharing_the_workspace_name_disambiguates_the_root_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even without `[workspace] root`, a child project named `acme` inside `acme/` disambiguates `.` to `acme_workspace`."""
+    root = tmp_path / "acme"
+    _project(root, "acme")
+    _project(root, "models")
+    monkeypatch.setattr(editor_files, "_loggair_log_dir", lambda workspace_root: None)
+
+    editor_files.write_code_workspace(root)
+    written = _read(root)
+    assert written["folders"] == [
+        {"name": "acme_workspace", "path": "."},
+        {"name": "acme", "path": "acme"},
+        {"name": "models", "path": "models"},
+    ]
+    assert written["settings"]["python.defaultInterpreterPath"] == "${workspaceFolder:acme_workspace}/.venv/bin/python"
+
+
 # --- loggair's log folder -----------------------------------------------------------------
 
 

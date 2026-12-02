@@ -1,0 +1,13 @@
+
+        stage('Rust Tests') {
+            steps {
+                limited('Rust Tests', <[ stage_limits['Rust Tests'] ]>) {
+<% for folder in rust_folders %><% if folder == '.' %>                    sh 'cargo test --all-features'
+                    sh 'cargo test'
+<% else %>                    dir('<[ folder ]>') {
+                        sh 'cargo test --all-features'
+                        sh 'cargo test'
+                    }
+<% endif %><% endfor %>                }
+            }
+        }

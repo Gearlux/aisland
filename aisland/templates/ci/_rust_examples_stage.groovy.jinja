@@ -1,0 +1,26 @@
+
+        stage('Rust Examples') {
+            steps {
+                echo 'Running Rust examples...'
+<% for folder in rust_folders %><% if folder == '.' %>                sh '''
+                    for f in examples/*.rs */examples/*.rs; do
+                        if [ -f "$f" ]; then
+                            ex="$(basename "$f" .rs)"
+                            echo "Verifying Rust example $ex ($f)..."
+                            cargo run --all-features --example "$ex"
+                        fi
+                    done
+                '''
+<% else %>                dir('<[ folder ]>') {
+                    sh '''
+                        for f in examples/*.rs */examples/*.rs; do
+                            if [ -f "$f" ]; then
+                                ex="$(basename "$f" .rs)"
+                                echo "Verifying Rust example $ex ($f)..."
+                                cargo run --all-features --example "$ex"
+                            fi
+                        done
+                    '''
+                }
+<% endif %><% endfor %>            }
+        }

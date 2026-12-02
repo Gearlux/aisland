@@ -120,7 +120,22 @@ def test_the_regenerate_header_is_a_command_the_cli_accepts(monkeypatch: pytest.
         assert argv[:3] == ["aisland", "jenkins", "scaffold"], f"{path.name}: unexpected command: {argv}"
         # The command's own parser is the authority on what the rest means.
         with jenkins_scaffold.make_context("scaffold", argv[3:], resilient_parsing=False) as ctx:
-            assert ctx.params == {"project": "proj", "force": True}, f"{path.name}: {ctx.params}"
+            assert ctx.params == {"project": "proj", "force": True, "stack": None}, f"{path.name}: {ctx.params}"
+
+
+def test_the_regenerate_header_preserves_an_explicit_cli_stack(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _make_pyproject(tmp_path / "proj", "proj")
+    _with_rust(tmp_path / "proj")
+    from aisland.cli.services import jenkins_scaffold
+
+    monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+    ci_scaffold.scaffold("proj", force=True, jenkins_url=NO_JENKINS, stack="python")
+
+    for relative in ("Jenkinsfile", "Jenkinsfile.local", ".github/workflows/ci.yml"):
+        line = next(ln for ln in (tmp_path / "proj" / relative).read_text().splitlines() if "To regenerate:" in ln)
+        argv = line.split("To regenerate:")[1].split()
+        with jenkins_scaffold.make_context("scaffold", argv[3:], resilient_parsing=False) as ctx:
+            assert ctx.params == {"project": "proj", "force": True, "stack": "python"}, f"{relative}: {ctx.params}"
 
 
 def _make_pyproject_with_slow_marker(dir_: Path, name: str) -> None:
@@ -154,9 +169,23 @@ def _with_node_tests(dir_: Path) -> None:
     (dir_ / "frontend" / "package.json").write_text('{"scripts": {"test": "vitest run"}}\n', encoding="utf-8")
 
 
+def _with_rust(dir_: Path, folder: str = "rust") -> None:
+    """A `Cargo.toml` inside `folder` (default `rust/`): the project's declaration of a Rust crate or workspace."""
+    target = dir_ if folder == "." else dir_ / folder
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "Cargo.toml").write_text(
+        '[package]\nname = "proj"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8"
+    )
+
+
 def _make_pyproject_with_slow_marker_and_node_tests(dir_: Path, name: str) -> None:
     _make_pyproject_with_slow_marker(dir_, name)
     _with_node_tests(dir_)
+
+
+def _make_pyproject_with_all_optional_stages(dir_: Path, name: str) -> None:
+    _make_pyproject_with_slow_marker_and_node_tests(dir_, name)
+    _with_rust(dir_)
 
 
 def _scaffolded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, make: Any) -> dict[str, str]:
@@ -605,6 +634,7 @@ class TestTheWorkflowActionsRunOnNode24:
         monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
         monkeypatch.setattr("aisland.ci.ci_scaffold.is_private_repo", lambda repository: True)
         _with_node_tests(tmp_path / "app")
+        _with_rust(tmp_path / "app")
         ci_scaffold.scaffold("app", force=True, jenkins_url=NO_JENKINS)
         return (tmp_path / "app" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
@@ -615,6 +645,7 @@ class TestTheWorkflowActionsRunOnNode24:
         used = {line.split("uses:", 1)[1].strip() for line in ci.splitlines() if "uses:" in line}
         assert used == set(GH_ACTIONS.values()), used ^ set(GH_ACTIONS.values())
         assert "slow-tests:" in ci and "node-tests:" in ci and "create-github-app-token" in ci  # every optional path
+        assert "rust-quality-gates:" in ci and "rust-tests:" in ci and "rust-examples:" in ci
 
     def test_the_table_names_the_node24_majors(self) -> None:
         from aisland.ci.ci_scaffold import GH_ACTIONS
@@ -653,15 +684,23 @@ class TestALongStageHasATimeLimit:
     def test_every_long_stage_runs_inside_its_limit_from_the_one_table(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        local = _scaffolded(monkeypatch, tmp_path, _make_pyproject_with_slow_marker_and_node_tests)["Jenkinsfile.local"]
-        assert set(STAGE_LIMITS) == {"Unit Tests", "Slow Tests", "Verify Examples", "Verify Notebooks", "Node Tests"}
+        local = _scaffolded(monkeypatch, tmp_path, _make_pyproject_with_all_optional_stages)["Jenkinsfile.local"]
+        assert set(STAGE_LIMITS) == {
+            "Unit Tests",
+            "Slow Tests",
+            "Verify Examples",
+            "Verify Notebooks",
+            "Node Tests",
+            "Rust Tests",
+            "Rust Examples",
+        }
         for stage, minutes in STAGE_LIMITS.items():
             assert isinstance(minutes, int) and minutes > 0, stage
             wrapper = f"limited('{stage}', {minutes}) {{"
             assert local.count(wrapper) == 1, stage
             opened = local.index(f"stage('{stage}')")
             assert opened < local.index("steps {", opened) < local.index(wrapper, opened), stage
-        assert local.count("limited(") == len(STAGE_LIMITS) + 1, "the five calls and the definition, nothing else"
+        assert local.count("limited(") == len(STAGE_LIMITS) + 1, "the seven calls and the definition, nothing else"
         assert "limited('Initialize'" not in local and "limited('Quality Gates'" not in local
 
     def test_the_helper_fails_the_stage_naming_it_and_its_limit_and_keeps_an_early_abort(
@@ -711,7 +750,7 @@ class TestALongStageHasATimeLimit:
 
         from aisland.ci.ci_scaffold import RUNNER_LIMIT_FACTOR, STAGE_LIMITS
 
-        files = _scaffolded(monkeypatch, tmp_path, _make_pyproject_with_slow_marker_and_node_tests)
+        files = _scaffolded(monkeypatch, tmp_path, _make_pyproject_with_all_optional_stages)
         jobs = yaml.safe_load(files["ci.yml"])["jobs"]
         stages = {
             "unit-tests": "Unit Tests",
@@ -719,12 +758,15 @@ class TestALongStageHasATimeLimit:
             "verify-examples": "Verify Examples",
             "verify-notebooks": "Verify Notebooks",
             "node-tests": "Node Tests",
+            "rust-tests": "Rust Tests",
+            "rust-examples": "Rust Examples",
         }
         assert RUNNER_LIMIT_FACTOR == 3
         assert {job: jobs[job].get("timeout-minutes") for job in stages} == {
             job: STAGE_LIMITS[stage] * 3 for job, stage in stages.items()
         }
         assert "timeout-minutes" not in jobs["quality-gates"]
+        assert "timeout-minutes" not in jobs["rust-quality-gates"]
 
     def test_each_pytest_call_first_removes_the_files_it_writes(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -861,6 +903,158 @@ class TestWhichFoldersHoldNodeTests:
         from aisland.ci.ci_scaffold import node_test_folders
 
         assert node_test_folders(tmp_path) == []
+
+
+class TestWhichFoldersHoldRust:
+    """`rust_folders`: Cargo workspace/package roots git sees, collapsing member crates under their Cargo workspace."""
+
+    @staticmethod
+    def _write(root: Path, files: dict[str, str]) -> None:
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+
+    def test_workspace_members_collapse_to_their_workspace_root(self, tmp_path: Path) -> None:
+        from aisland.ci.ci_scaffold import rust_folders
+
+        self._write(
+            tmp_path,
+            {
+                "rust/Cargo.toml": '[workspace]\nmembers = ["app", "app-macros"]\n',
+                "rust/app/Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n',
+                "rust/app-macros/Cargo.toml": '[package]\nname = "app-macros"\nversion = "0.1.0"\n',
+                "rust/target/package/app/Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n',
+                ".hidden/Cargo.toml": '[package]\nname = "hidden"\nversion = "0.1.0"\n',
+            },
+        )
+        assert rust_folders(tmp_path) == ["rust"]
+
+    def test_in_git_ignored_folders_are_skipped_and_root_crate_is_dot(self, tmp_path: Path) -> None:
+        from aisland.ci.ci_scaffold import rust_folders
+
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        self._write(
+            tmp_path,
+            {
+                ".gitignore": "vendor/\n",
+                "Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n',
+                "vendor/dep/Cargo.toml": '[package]\nname = "dep"\nversion = "0.1.0"\n',
+            },
+        )
+        assert rust_folders(tmp_path) == ["."]
+
+
+class TestTheStackGeneratesPythonRustAndMixedPipelines:
+    """`stack` (`auto` | `python` | `rust` | `mixed`) works on all levels: auto-detection from `pyproject.toml` and
+    `Cargo.toml`, `[ci.variables] stack`, `[project."<name>"] ci = { stack = ... }`, and `--stack` on the CLI."""
+
+    def test_auto_detects_mixed_when_pyproject_and_rust_exist(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        def make(dir_: Path, name: str) -> None:
+            _make_pyproject(dir_, name)
+            _with_rust(dir_)
+
+        files = _scaffolded(monkeypatch, tmp_path, make)
+        for name in ("Jenkinsfile", "Jenkinsfile.local"):
+            content = files[name]
+            assert "stage('Black')" in content and "stage('Mypy')" in content, name
+            assert "stage('Rustfmt')" in content and "stage('Clippy')" in content and "stage('Rustdoc')" in content
+            assert "stage('Unit Tests')" in content and "stage('Rust Tests')" in content
+            assert "stage('Verify Examples')" in content and "stage('Rust Examples')" in content
+            assert "dir('rust')" in content
+        assert "pip install" not in files["Jenkinsfile.local"] and "rustup" not in files["Jenkinsfile.local"]
+        import yaml
+
+        jobs = yaml.safe_load(files["ci.yml"])["jobs"]
+        assert {"quality-gates", "unit-tests", "verify-examples", "verify-notebooks"} <= set(jobs)
+        assert {"rust-quality-gates", "rust-tests", "rust-examples"} <= set(jobs)
+        assert jobs["rust-tests"]["needs"] == ["rust-quality-gates"]
+        assert jobs["rust-examples"]["needs"] == ["rust-tests"]
+
+    def test_auto_detects_pure_rust_without_pyproject(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        _with_rust(tmp_path / "crate_only", folder=".")
+        monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+        ci_scaffold.scaffold("crate_only", force=True, jenkins_url=NO_JENKINS)
+        for relative in ("Jenkinsfile", "Jenkinsfile.local", ".github/workflows/ci.yml"):
+            content = (tmp_path / "crate_only" / relative).read_text(encoding="utf-8")
+            assert "cargo fmt --all -- --check" in content, relative
+            assert "cargo clippy --all-targets --all-features -- -D warnings" in content, relative
+            assert "cargo test --all-features" in content, relative
+            assert "pytest" not in content and "VENV_PATH" not in content and "setup-python" not in content, relative
+            assert "dir('.')" not in content, relative
+
+    def test_precedence_cli_overrides_project_overrides_workspace_overrides_auto(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        _make_pyproject(tmp_path / "proj", "proj")
+        _with_rust(tmp_path / "proj")
+        monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+
+        # Workspace forces python -> no Rust stages despite rust/Cargo.toml.
+        (tmp_path / "workspace.toml").write_text('[ci.variables]\nstack = "python"\n', encoding="utf-8")
+        ci_scaffold.scaffold("proj", force=True, jenkins_url=NO_JENKINS)
+        assert "Rust Tests" not in (tmp_path / "proj" / "Jenkinsfile").read_text(encoding="utf-8")
+
+        # Project ci table overrides workspace -> mixed again.
+        (tmp_path / "workspace.toml").write_text(
+            '[ci.variables]\nstack = "python"\n\n[project."proj"]\nci = { stack = "mixed" }\n',
+            encoding="utf-8",
+        )
+        ci_scaffold.scaffold("proj", force=True, jenkins_url=NO_JENKINS)
+        assert "stage('Rust Tests')" in (tmp_path / "proj" / "Jenkinsfile").read_text(encoding="utf-8")
+
+        # CLI --stack rust overrides project ci table -> Rust only (no pytest / Black).
+        from click.testing import CliRunner
+
+        from aisland.cli import main
+
+        res = CliRunner().invoke(main, ["jenkins", "scaffold", "proj", "--stack", "rust", "--force"])
+        assert res.exit_code == 0, res.output
+        jenkinsfile = (tmp_path / "proj" / "Jenkinsfile").read_text(encoding="utf-8")
+        assert "stage('Rust Tests')" in jenkinsfile and "stage('Unit Tests')" not in jenkinsfile
+
+    def test_invalid_or_missing_manifest_for_requested_stack_is_refused(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        from aisland.errors import AislandError
+
+        _make_pyproject(tmp_path / "py_only", "py_only")
+        _with_rust(tmp_path / "rs_only", folder=".")
+        (tmp_path / "empty").mkdir()
+        monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+
+        with pytest.raises(AislandError, match=r"Cargo\.toml not found in py_only"):
+            ci_scaffold.scaffold("py_only", force=True, jenkins_url=NO_JENKINS, stack="rust")
+        with pytest.raises(AislandError, match=r"Cargo\.toml not found in py_only"):
+            ci_scaffold.scaffold("py_only", force=True, jenkins_url=NO_JENKINS, stack="mixed")
+        with pytest.raises(AislandError, match=r"pyproject\.toml not found in rs_only"):
+            ci_scaffold.scaffold("rs_only", force=True, jenkins_url=NO_JENKINS, stack="python")
+        with pytest.raises(AislandError, match=r"neither pyproject\.toml nor Cargo\.toml found in empty"):
+            ci_scaffold.scaffold("empty", force=True, jenkins_url=NO_JENKINS)
+
+        (tmp_path / "workspace.toml").write_text('[ci.variables]\nstack = "golang"\n', encoding="utf-8")
+        with pytest.raises(AislandError, match=r"stack = 'golang'.*auto, python, rust, mixed"):
+            ci_scaffold.scaffold("py_only", force=True, jenkins_url=NO_JENKINS)
+
+    def test_scaffold_all_projects_includes_pure_rust_projects_and_skips_the_root_project(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        (tmp_path / "acme").mkdir()
+        (tmp_path / "acme" / "workspace.toml").write_text(
+            '[workspace]\nformat = 1\nroot = "acme"\n\n[project."acme"]\nurl = "git@example.com:acme/acme.git"\n',
+            encoding="utf-8",
+        )
+        (tmp_path / "acme" / "Cargo.toml").write_text('[workspace]\nmembers = ["../rs_app"]\n', encoding="utf-8")
+        (tmp_path / "workspace.toml").symlink_to("acme/workspace.toml")
+        _make_pyproject(tmp_path / "py_app", "py_app")
+        _with_rust(tmp_path / "rs_app", folder=".")
+        monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+
+        ci_scaffold.scaffold(None, force=True, jenkins_url=NO_JENKINS)
+        assert (tmp_path / "py_app" / "Jenkinsfile").is_file()
+        assert (tmp_path / "rs_app" / "Jenkinsfile").is_file()
+        assert not (tmp_path / "acme" / "Jenkinsfile").exists()
 
 
 class _Jenkins(http.server.BaseHTTPRequestHandler):

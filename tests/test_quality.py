@@ -12,7 +12,7 @@ from click.testing import CliRunner
 from aisland import locations
 from aisland.cli import main
 
-TOOLS = ("isort", "black", "flake8", "mypy", "pytest", "act")
+TOOLS = ("isort", "black", "flake8", "mypy", "pytest", "cargo", "act")
 
 
 def _invoke(*args: str) -> click.testing.Result:
@@ -157,6 +157,53 @@ def test_act_is_a_gate_only_for_a_project_with_workflows(workspace: Path) -> Non
 
     assert result.exit_code == 0, result.output
     assert [(tool, Path(folder).name, args) for tool, folder, args in _calls(log)] == [("act", "lib", "--list")]
+
+
+def test_cargo_is_a_gate_for_a_project_with_rust_and_write_formats_it(workspace: Path) -> None:
+    _project(workspace, "app")
+    mixed = _project(workspace, "lib")
+    (mixed / "rust").mkdir()
+    (mixed / "rust" / "Cargo.toml").write_text('[package]\nname = "lib"\nversion = "0.1.0"\nedition = "2021"\n')
+    log = _install_tools(workspace)
+
+    result = _invoke("check", "lib")
+    assert result.exit_code == 0, result.output
+    assert "[PASS] cargo" in result.output
+    cargo_calls = [(Path(folder).name, args) for tool, folder, args in _calls(log) if tool == "cargo"]
+    assert cargo_calls == [
+        ("rust", "fmt --all -- --check"),
+        ("rust", "clippy --all-targets --all-features -- -D warnings"),
+        ("rust", "test --all-features"),
+    ]
+
+    log.unlink()
+    result_write = _invoke("check", "--write", "cargo")
+    assert result_write.exit_code == 0, result_write.output
+    cargo_write_calls = [(Path(folder).name, args) for tool, folder, args in _calls(log) if tool == "cargo"]
+    assert cargo_write_calls == [
+        ("rust", "fmt --all"),
+        ("rust", "clippy --all-targets --all-features -- -D warnings"),
+        ("rust", "test --all-features"),
+    ]
+
+
+def test_a_pure_rust_project_runs_only_the_cargo_gate_and_skips_the_root_project(workspace: Path) -> None:
+    (workspace / "acme").mkdir()
+    (workspace / "acme" / "workspace.toml").write_text(
+        '[workspace]\nformat = 1\nroot = "acme"\n\n[project."acme"]\nurl = "git@example.com:acme/acme.git"\n'
+    )
+    (workspace / "acme" / "Cargo.toml").write_text('[workspace]\nmembers = ["../crate_only"]\n')
+    (workspace / "workspace.toml").symlink_to("acme/workspace.toml")
+    (workspace / "crate_only").mkdir()
+    (workspace / "crate_only" / "Cargo.toml").write_text(
+        '[package]\nname = "crate_only"\nversion = "0.1.0"\nedition = "2021"\n'
+    )
+    log = _install_tools(workspace)
+
+    result = _invoke("check")
+    assert result.exit_code == 0, result.output
+    assert [tool for tool, _folder, _args in _calls(log)] == ["cargo", "cargo", "cargo"]
+    assert {Path(folder).name for _tool, folder, _args in _calls(log)} == {"crate_only"}
 
 
 def test_the_help_names_what_each_word_takes() -> None:

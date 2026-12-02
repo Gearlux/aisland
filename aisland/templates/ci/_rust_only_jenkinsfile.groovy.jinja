@@ -1,0 +1,43 @@
+pipeline {
+    agent any
+
+    parameters {
+        booleanParam(
+            name: 'REPORT_ALL_WARNINGS',
+            defaultValue: false,
+            description: 'If true, run every quality gate to completion and report all issues. Default (false) fails fast on the first failing gate.'
+        )
+    }
+
+    environment {
+        FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 = 'true'
+    }
+
+    stages {
+        stage('Initialize') {
+            steps {<% include '_rust_init.groovy.jinja' %>
+            }
+        }
+
+        stage('Quality Gates') {
+            failFast true
+            parallel {
+<% include '_rust_gates.groovy.jinja' %>
+            }
+        }
+<% include '_rust_tests_stage.groovy.jinja' %>
+<% include '_rust_examples_stage.groovy.jinja' %>
+    }
+
+    post {
+        always {
+            echo '<[ title ]> Pipeline Complete.'
+        }
+        success {
+            echo '<[ title ]> is healthy.'
+        }
+        failure {
+            echo '<[ title ]> build failed. Please check linting or test failures.'
+        }
+    }
+}

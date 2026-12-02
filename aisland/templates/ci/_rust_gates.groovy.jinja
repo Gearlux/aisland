@@ -1,0 +1,54 @@
+                stage('Rustfmt') {
+                    steps {
+                        script {
+<% for folder in rust_folders %><% if folder == '.' %>                            def exitCode_<[ loop.index ]> = sh(script: 'cargo fmt --all -- --check', returnStatus: true)
+<% else %>                            def exitCode_<[ loop.index ]> = 0
+                            dir('<[ folder ]>') {
+                                exitCode_<[ loop.index ]> = sh(script: 'cargo fmt --all -- --check', returnStatus: true)
+                            }
+<% endif %>                            if (exitCode_<[ loop.index ]> != 0) {
+                                if (params.REPORT_ALL_WARNINGS) {
+                                    unstable("Rustfmt found formatting issues in <[ folder ]>.")
+                                } else {
+                                    error("Rustfmt found formatting issues in <[ folder ]>.")
+                                }
+                            }
+<% endfor %>                        }
+                    }
+                }
+                stage('Clippy') {
+                    steps {
+                        script {
+<% for folder in rust_folders %><% if folder == '.' %>                            def exitCode_<[ loop.index ]> = sh(script: 'cargo clippy --all-targets --all-features -- -D warnings && cargo clippy --all-targets -- -D warnings', returnStatus: true)
+<% else %>                            def exitCode_<[ loop.index ]> = 0
+                            dir('<[ folder ]>') {
+                                exitCode_<[ loop.index ]> = sh(script: 'cargo clippy --all-targets --all-features -- -D warnings && cargo clippy --all-targets -- -D warnings', returnStatus: true)
+                            }
+<% endif %>                            if (exitCode_<[ loop.index ]> != 0) {
+                                if (params.REPORT_ALL_WARNINGS) {
+                                    unstable("Clippy found warnings in <[ folder ]>.")
+                                } else {
+                                    error("Clippy found warnings in <[ folder ]>.")
+                                }
+                            }
+<% endfor %>                        }
+                    }
+                }
+                stage('Rustdoc') {
+                    steps {
+                        script {
+<% for folder in rust_folders %><% if folder == '.' %>                            def exitCode_<[ loop.index ]> = sh(script: 'RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features', returnStatus: true)
+<% else %>                            def exitCode_<[ loop.index ]> = 0
+                            dir('<[ folder ]>') {
+                                exitCode_<[ loop.index ]> = sh(script: 'RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features', returnStatus: true)
+                            }
+<% endif %>                            if (exitCode_<[ loop.index ]> != 0) {
+                                if (params.REPORT_ALL_WARNINGS) {
+                                    unstable("Rustdoc found documentation warnings in <[ folder ]>.")
+                                } else {
+                                    error("Rustdoc found documentation warnings in <[ folder ]>.")
+                                }
+                            }
+<% endfor %>                        }
+                    }
+                }

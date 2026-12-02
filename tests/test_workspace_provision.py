@@ -291,3 +291,43 @@ def test_the_old_command_is_gone() -> None:
     result = CliRunner().invoke(cli.main, ["provision"])
     assert result.exit_code == 2
     assert "No such command 'provision'" in result.output
+
+
+def test_check_rust_projects_is_silent_without_rust_and_reports_or_warns_with_rust(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _workspace(tmp_path, {"editor": EDITOR})
+    bins = tmp_path / "bins"
+    bins.mkdir()
+    monkeypatch.setenv("PATH", str(bins))
+    monkeypatch.setattr(provision, "_cargo_bin_dir", lambda: tmp_path / "no-cargo-home")
+
+    # Python-only workspace: completely silent even without cargo installed.
+    provision.check_rust_projects(root)
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == ""
+
+    # Add Rust to `editor`: missing toolchain produces a setup diagnostic warning naming `editor` and remedy.
+    (root / "editor" / "rust").mkdir()
+    (root / "editor" / "rust" / "Cargo.toml").write_text('[package]\nname = "editor"\nversion = "0.1.0"\n')
+    provision.check_rust_projects(root)
+    err = capsys.readouterr().err
+    assert "editor" in err and ("brew install rust" in err or "https://sh.rustup.rs" in err)
+
+    # Working toolchain on PATH (whether Homebrew or rustup): confirms readiness without installing a second copy.
+    for name, body in (
+        ("rustc", "echo 'rustc 1.100.0'"),
+        (
+            "cargo",
+            'case "$1" in --version) echo "cargo 1.100.0";; fmt) echo "rustfmt 1.11.0";; '
+            'clippy) echo "clippy 0.1.100";; esac',
+        ),
+    ):
+        script = bins / name
+        script.write_text("#!/bin/sh\n" + body + "\n")
+        script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bins}:/bin:/usr/bin")
+    provision.check_rust_projects(root)
+    captured_ok = capsys.readouterr()
+    assert "Rust toolchain ready for editor" in captured_ok.out
+    assert captured_ok.err == ""

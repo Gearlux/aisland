@@ -18,3 +18,6 @@ format = 1  # the shape of this file; an aisland too old for a set's format refu
 # other job runs on the first. A project that claims more Pythons sets its own in workspace.toml:
 # [project."app"] ci = { python_versions = "3.12 3.13" }
 python_versions = { default = "3.12", help = "the Python versions ci.yml's unit tests run on, space-separated; the other jobs run on the first" }
+# Which language stack CI runs: auto (from pyproject.toml and Cargo.toml), python, rust, or mixed.
+# Set workspace-wide in [ci.variables], per-project in `ci = { stack = "rust" }`, or per-run via `--stack`.
+stack = { default = "auto", help = "which language stack CI runs: auto (from pyproject.toml and Cargo.toml), python, rust, or mixed" }

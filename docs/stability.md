@@ -41,8 +41,8 @@ and what to do about it. A patch release (0.1.0 → 0.1.1) changes none of it.
   `<% %>` and `<# #>`, the entry point group `aisland.ci_templates`, and the facts a template reads: `project`,
   `title`, `distribution`, `package`, `extras`, `browser`, `slow_tests`, `unreleased` (each with `name`, `url`,
   `ref`), `unreleased_owners`, `token_owner`, `token_secret`, `stage_limits`, `runner_limits`, `actions`,
-  `timed_out_message`, `workspace`, `jenkins_url`, `node_tests`, `coverage`. A later release may add facts; it removes or renames none.
-  aisland's own set keeps its variable `python_versions`.
+  `timed_out_message`, `workspace`, `jenkins_url`, `node_tests`, `coverage`, `rust_folders`, `stack`. A later release may add facts; it removes or renames none.
+  aisland's own set keeps its variables `python_versions` and `stack`.
 - **The tools of `aisland-mcp`** ([mcp](mcp.md)): their names, their arguments and the keys of the JSON object each
   returns — for `services_status`, the same object `aisland services status --json` prints — and `warnings`, the
   lines a tool warned on stderr, there when it did.

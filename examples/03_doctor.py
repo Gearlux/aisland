@@ -33,6 +33,7 @@ CHECKS = {
     "tunnel-relay",
     "tunnel-connect",
     "pylance-memory",
+    "rust-toolchain",
 }
 
 

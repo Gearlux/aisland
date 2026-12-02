@@ -39,10 +39,12 @@ from aisland import console, locations
 from aisland.services.docker import DockerService
 from aisland.services.jenkins import JenkinsService
 from aisland.services.jenkins_java import JenkinsJava
+from aisland.setup import provision
 from aisland.tunnel import binary as tunnel_binary
 from aisland.tunnel import connect as tunnel_connect
 from aisland.tunnel import host as tunnel
 from aisland.tunnel import state as tunnel_state
+from aisland.workspace import rust as workspace_rust
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +139,7 @@ TORCH_EXT_LOCK = "torch-ext-lock"
 TUNNEL_RELAY = "tunnel-relay"
 TUNNEL_CONNECT = "tunnel-connect"
 PYLANCE_MEMORY = "pylance-memory"
+RUST_TOOLCHAIN = "rust-toolchain"
 
 _Check = TypeVar("_Check", bound=Callable[[], CheckResult])
 
@@ -675,6 +678,25 @@ def check_pylance_memory() -> CheckResult:
     )
 
 
+def _cargo_bin_dir() -> Path:
+    return workspace_rust.cargo_bin_dir()
+
+
+@_reports(RUST_TOOLCHAIN)
+def check_rust_toolchain() -> CheckResult:
+    """When any active project in the workspace holds a ``Cargo.toml``, ``rustc``, ``cargo``, ``rustfmt`` and ``clippy``
+    must all run cleanly so ``aisland check cargo`` and local Jenkins Rust stages do not fail on missing tools or an
+    unconfigured ``rustup`` default toolchain."""
+    root = locations.workspace_root()
+    projects = workspace_rust.active_rust_projects(root) if locations.is_workspace(root) else []
+    if not projects:
+        return CheckResult(RUST_TOOLCHAIN, True, "no project in this workspace holds Rust sources — Cargo not needed")
+    ok, detail, remedy = provision.probe_rust_toolchain(
+        projects, cargo_bin=_cargo_bin_dir(), timeout=PROBE_SECONDS, platform_name=sys.platform
+    )
+    return CheckResult(RUST_TOOLCHAIN, ok, detail, remedy)
+
+
 #: Every check the doctor runs, in report order.
 CHECKS: Tuple[Callable[[], CheckResult], ...] = (
     check_opencv_single_variant,
@@ -687,6 +709,7 @@ CHECKS: Tuple[Callable[[], CheckResult], ...] = (
     check_tunnel_relay,
     check_tunnel_connect,
     check_pylance_memory,
+    check_rust_toolchain,
 )
 
 
@@ -785,6 +808,7 @@ __all__ = [
     "check_mcp_server_api",
     "check_opencv_single_variant",
     "check_pylance_memory",
+    "check_rust_toolchain",
     "check_torch_extension_lock",
     "run_checks",
     "run_doctor",

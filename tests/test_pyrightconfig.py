@@ -104,6 +104,20 @@ class TestWritePyrightConfig:
         data = json.loads((tmp_path / "pyrightconfig.json").read_text())
         assert data["extraPaths"] == []
 
+    def test_the_root_excludes_the_root_project_folder_too(self, tmp_path: Path) -> None:
+        """The workspace file opens the root project as its own folder, so the root's analysis excludes it too."""
+        root = tmp_path / "acme"
+        (root / "acme").mkdir(parents=True)
+        (root / "acme" / "workspace.toml").write_text(
+            '[workspace]\nformat = 1\nroot = "acme"\n\n[project."acme"]\nurl = "git@example.com:acme/acme.git"\n'
+        )
+        (root / "workspace.toml").symlink_to("acme/workspace.toml")
+        projects = _fake_projects(root, ["models"])
+        write_pyrightconfig(root, projects)
+
+        data = json.loads((root / "pyrightconfig.json").read_text())
+        assert data["exclude"][-2:] == ["acme", "models"]
+
 
 class TestWritePerProjectPyrightConfig:
     """Per-project pyrightconfig.json — for a project opened as its own editor root."""

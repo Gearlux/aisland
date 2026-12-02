@@ -820,8 +820,11 @@ aisland rules → "Two Test Runs, The Fast One Within 5 Minutes". [test-stats] (
 - `<workspace>.code-workspace` is GENERATED and gitignored, written by `editor_files.write_code_workspace` on every
   `aisland setup` and `aisland workspace configure source set|unset` (`--machine-only` included); `aisland workspace
   code-workspace` and `aisland workspace bashrc` run setup's two editor-and-shell steps alone and call setup's own
-  functions, never a second writer (`tests/test_workspace_files_commands.py`). Folders: the workspace, each project
-  with a checkout in dependency order, then loggair's log folder when it exists. Settings and extensions come from
+  functions, never a second writer (`tests/test_workspace_files_commands.py`). Folders: the workspace (named
+  `<name>_workspace` when the root project or a project folder already takes `<name>`, so `${workspaceFolder:…}` never
+  collides while `<name>.code-workspace` and `<name>-bash` keep `<name>`), the root project when the workspace has one
+  (also excluded in root `pyrightconfig.json`), each project with a checkout in dependency order, then loggair's log
+  folder when it exists. Settings and extensions come from
   `aisland/aisland/code-workspace.json` (strict JSON, no `folders`, no `python.analysis.extraPaths`): a shared setting
   changes there, never in the file. The template names the workspace `WORKSPACE`, which takes the workspace's name
   (`tests/test_code_workspace.py`) [folders].
@@ -1044,6 +1047,13 @@ A bare `::` pin in this section is in `tests/test_jenkins_scaffold.py`.
   install there` — the local pipeline installs nothing. The venv is first on the stage's `PATH` (`PATH+VENV`). A
   project without such a folder gets byte-identical files (`::TestAPackageJsonWithATestScriptGetsNodeTests`).
 - Verify Examples runs `examples/*.py` and `examples/*/run.py` (`::test_scaffold_emits_directory_example_runner`).
+- **Rust and mixed projects (`stack = "auto" | "python" | "rust" | "mixed"`).** `ci_scaffold.rust_folders` finds
+  git-visible `Cargo.toml` roots (collapsing Cargo `[workspace] members`), `STAGE_LIMITS` caps `Rust Tests` (15) and
+  `Rust Examples` (15), `Jenkinsfile.local` installs nothing, and `--stack` overrides `[project."<name>"] ci.stack` >
+  `[ci.variables] stack` > `"auto"`; Python-only projects stay byte-identical (`::TestTheStackGeneratesPythonRustAndMixedPipelines`).
+  `aisland check` runs a `cargo` gate (`fmt`, `clippy -D warnings`, `test --all-features`; `--write` runs `cargo fmt
+  --all`) for projects with Rust (`tests/test_quality.py`). All-project loops (`scaffolder_folders`) include pure-Rust
+  sibling folders and skip `root_project.find`.
 - A declaration a project already makes (a marker, a dependency) is the opt-in; never add an aisland knob for it. After
   a header change, re-scaffold every project (root Generator Provenance rule).
 

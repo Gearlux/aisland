@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Literal, Optional, Sequence, Set, Tuple
 
 import click
 from packaging.requirements import InvalidRequirement, Requirement
@@ -30,9 +30,12 @@ from aisland.pypi import released_on_pypi
 from aisland.setup.playwright_browser import PLAYWRIGHT_BROWSER
 from aisland.wheels import extra as wheels_extra
 from aisland.wheels.check import is_shim
+from aisland.workspace import file as workspace_file
 from aisland.workspace.github import GitHubRepository, project_repositories
 from aisland.workspace.model import Workspace
 from aisland.workspace.projects import get_project_metadata, get_workspace_name, get_workspace_root
+from aisland.workspace.rust import rust_folders as rust_folders
+from aisland.workspace.rust import scaffolder_folders as scaffolder_folders
 from aisland.workspace.selection import axes as sel_axes
 from aisland.workspace.selection import declared as sel_declared
 from aisland.workspace.selection import dev_extra_names
@@ -71,6 +74,8 @@ STAGE_LIMITS: Dict[str, int] = {
     "Verify Examples": 15,
     "Verify Notebooks": 15,
     "Node Tests": 10,
+    "Rust Tests": 15,
+    "Rust Examples": 15,
 }
 #: A GitHub job's limit is its stage's times this: a runner is slower than this machine, whose
 #: runs the table was measured on, and without one a hung job holds the runner for GitHub's six hours. `ci.yml`'s
@@ -93,6 +98,9 @@ _NOT_PACKAGES = frozenset({"tests", "examples", "notebooks", "docs", "scripts"})
 
 #: Folders a Node package's tests never live in: installed packages, and hidden folders (`.vscode-test`, `.git`).
 _NOT_NODE_SOURCES = ("node_modules",)
+
+CIStack = Literal["auto", "python", "rust", "mixed"]
+STACK_CHOICES: Tuple[CIStack, ...] = ("auto", "python", "rust", "mixed")
 
 
 def runner_limit(stage: str) -> int:
@@ -202,24 +210,65 @@ def is_private_repo(repository: GitHubRepository) -> bool:
     return cp.stdout.strip().lower() == "true"
 
 
-def scaffold(project_name: Optional[str], force: bool, jenkins_url: str) -> None:
-    """Write the CI files of ``project_name`` — of every project with a ``pyproject.toml`` when it is ``None``,
-    aisland included, so its own CI follows the templates it renders for everyone else. A file that exists is kept
-    unless ``force``; a Jenkinsfile the Jenkins at ``jenkins_url`` rejects is refused before it is written."""
+def _resolve_stack(
+    workspace_root: Path,
+    project_name: str,
+    project_path: Path,
+    chosen: ci_templates.Choice,
+    cli_stack: Optional[str],
+) -> Tuple[str, List[str]]:
+    """Resolve ``(effective_stack, rust_folders)`` from CLI -> project ``ci`` -> ``[ci.variables]`` -> ``"auto"``."""
+    raw = cli_stack if cli_stack is not None else chosen.variables.get("stack", "auto")
+    if not isinstance(raw, str) or raw not in STACK_CHOICES:
+        listing = workspace_root / workspace_file.FILE_NAME
+        raise AislandError(f"{listing}: stack = {raw!r} is invalid — choose one of: {', '.join(STACK_CHOICES)}.")
+    has_pyproject = (project_path / "pyproject.toml").is_file()
+    found_rust = rust_folders(project_path)
+    if raw == "auto":
+        if has_pyproject and found_rust:
+            return "mixed", found_rust
+        if has_pyproject:
+            return "python", []
+        if found_rust:
+            return "rust", found_rust
+        raise AislandError(f"neither pyproject.toml nor Cargo.toml found in {project_name}. Cannot scaffold.")
+    if raw == "python":
+        if not has_pyproject:
+            raise AislandError(f"pyproject.toml not found in {project_name}. Cannot scaffold.")
+        return "python", []
+    if raw == "rust":
+        if not found_rust:
+            raise AislandError(f"Cargo.toml not found in {project_name}. Cannot scaffold.")
+        return "rust", found_rust
+    # raw == "mixed"
+    if not has_pyproject:
+        raise AislandError(f"pyproject.toml not found in {project_name}. Cannot scaffold.")
+    if not found_rust:
+        raise AislandError(f"Cargo.toml not found in {project_name}. Cannot scaffold.")
+    return "mixed", found_rust
+
+
+def scaffold(project_name: Optional[str], force: bool, jenkins_url: str, stack: Optional[str] = None) -> None:
+    """Write the CI files of ``project_name`` — of every project with a ``pyproject.toml`` or ``Cargo.toml`` when it is
+    ``None``, aisland included, so its own CI follows the templates it renders for everyone else. A file that exists is
+    kept unless ``force``; a Jenkinsfile the Jenkins at ``jenkins_url`` rejects is refused before it is written."""
     workspace_root = get_workspace_root()
     if project_name is None:
         # Each project folder once: a link to another folder of the workspace is a short name, never a project.
-        for child in locations.project_folders(workspace_root):
-            scaffold(child.name, force, jenkins_url)
+        for child in scaffolder_folders(workspace_root):
+            if stack is None:
+                scaffold(child.name, force, jenkins_url)
+            else:
+                scaffold(child.name, force, jenkins_url, stack=stack)
         return
 
     project_name = _project_folder(workspace_root, project_name)
     project_path = workspace_root / project_name
-    if not (project_path / "pyproject.toml").exists():
-        raise AislandError(f"pyproject.toml not found in {project_name}. Cannot scaffold.")
-
-    facts = project_facts(workspace_root, project_name, jenkins_url)
-    rendered = ci_templates.render(ci_templates.choice(workspace_root, project_name), facts)
+    chosen = ci_templates.choice(workspace_root, project_name)
+    effective_stack, found_rust = _resolve_stack(workspace_root, project_name, project_path, chosen, stack)
+    facts = project_facts(workspace_root, project_name, jenkins_url, stack=effective_stack, rust=found_rust)
+    regenerate_flags = f"--stack {stack}" if stack is not None else ""
+    rendered = ci_templates.render(chosen, facts, regenerate_flags=regenerate_flags)
     for relative, content in rendered.items():
         _write(project_path / relative, content, relative, force, jenkins_url)
 
@@ -239,11 +288,46 @@ def _project_folder(workspace_root: Path, name: str) -> str:
     raise AislandError(f"Project directory '{name}' not found at {named}.")
 
 
-def project_facts(workspace_root: Path, project_name: str, jenkins_url: str) -> ci_templates.Facts:
-    """What a template reads about ``project_name``: its ``pyproject.toml``, the workspace's COMMITTED selections, and
-    each internal dependency's release on PyPI (``ReleaseProbeError`` when PyPI cannot be asked, before any file of
-    the project is written)."""
+def project_facts(
+    workspace_root: Path,
+    project_name: str,
+    jenkins_url: str,
+    *,
+    stack: str = "python",
+    rust: Optional[List[str]] = None,
+) -> ci_templates.Facts:
+    """What a template reads about ``project_name``: its ``pyproject.toml`` (when Python/mixed), ``Cargo.toml`` roots
+    (when Rust/mixed), the workspace's COMMITTED selections, and each internal dependency's release on PyPI
+    (``ReleaseProbeError`` when PyPI cannot be asked, before any file of the project is written)."""
     project_path = workspace_root / project_name
+    active_rust = list(rust) if rust is not None else (rust_folders(project_path) if stack != "python" else [])
+    if stack == "rust":
+        package = project_name.replace("-", "_")
+        console.echo(f"Scaffolding Rust CI/CD for {project_name}...")
+        return ci_templates.Facts(
+            project=project_name,
+            title=project_name.capitalize(),
+            distribution=project_name,
+            package=package,
+            extras=[],
+            browser=None,
+            slow_tests=False,
+            node_tests=node_test_folders(project_path),
+            coverage=None,
+            rust_folders=active_rust,
+            stack="rust",
+            unreleased=[],
+            unreleased_owners="",
+            token_owner=None,
+            token_secret=None,
+            stage_limits=dict(STAGE_LIMITS),
+            runner_limits={stage: runner_limit(stage) for stage in STAGE_LIMITS},
+            actions=dict(GH_ACTIONS),
+            timed_out_message=TIMED_OUT_MESSAGE,
+            workspace=get_workspace_name(workspace_root),
+            jenkins_url=jenkins_url,
+        )
+
     pyproject_path = project_path / "pyproject.toml"
     distribution = get_project_metadata(pyproject_path)["name"]
     package = package_folder(project_path, distribution)
@@ -288,6 +372,8 @@ def project_facts(workspace_root: Path, project_name: str, jenkins_url: str) -> 
         slow_tests=registers_slow_marker(data),
         node_tests=node_test_folders(project_path),
         coverage=coverage_target(project_path, data, package),
+        rust_folders=active_rust if stack == "mixed" else [],
+        stack=stack,
         unreleased=[ci_templates.Dependency(dep, github_projects[dep].url, DEFAULT_REF) for dep in from_github],
         unreleased_owners=", ".join(sorted({github_projects[dep].owner for dep in from_github})),
         token_owner=token_owner,

@@ -26,10 +26,14 @@ those whenever a `pyrightconfig.json` is present.
 
 `aisland setup` also writes the **VS Code workspace file**,
 `acme.code-workspace` (named after the workspace), from scratch on every
-run. Its folder list is what this machine has: the workspace, every project
+run. Its folder list is what this machine has: the workspace, the workspace's root project when it has one
+(`[workspace] root`, also excluded from root `pyrightconfig.json`), every project
 with a checkout in dependency order (a project before the projects that depend on it), and the
 folder the logging library loggair writes its log files into, when loggair is installed in the
-`.venv` and that folder exists. That folder
+`.venv` and that folder exists. When the root project or any listed folder shares the workspace's own name (such as
+`acme/` holding `acme/`), the `"path": "."` entry is named `<name>_workspace` (`acme_workspace`) and every
+`${workspaceFolder:…}` setting points at `<name>_workspace` so the two folder names never collide, while the file
+name (`acme.code-workspace`) and terminal profile (`acme-bash`) keep `<name>`. That log folder
 is asked from loggair itself (`python -m loggair --json`, from the workspace
 root with `.env` loaded), so a `log_dir` in `~/.config/loggair/config.yaml` or
 a `LOGGAIR_DIR` in `.env` decides it. A project set to `pypi` or `github`, or

@@ -152,9 +152,15 @@ def jenkins_init(project: Optional[str], local: bool) -> None:
 @jenkins.command(name="scaffold")
 @click.argument("project", required=False)
 @click.option("--force", "-f", is_flag=True, help="Overwrite existing files.")
-def jenkins_scaffold(project: Optional[str], force: bool) -> None:
+@click.option(
+    "--stack",
+    type=click.Choice(list(ci_scaffold.STACK_CHOICES)),
+    default=None,
+    help="Language stack to generate CI for (overrides workspace.toml; default: auto-detect).",
+)
+def jenkins_scaffold(project: Optional[str], force: bool, stack: Optional[str]) -> None:
     """Generate standard Jenkinsfile, Jenkinsfile.local, and GitHub Actions for a project or all projects."""
-    ci_scaffold.scaffold(project, force, JenkinsService().url())
+    ci_scaffold.scaffold(project, force, JenkinsService().url(), stack=stack)
 
 
 @jenkins.group(name="templates", cls=Group)

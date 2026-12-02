@@ -198,6 +198,7 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0069 — The Jenkins jobs' `config.xml` comes from templates that escape every value (2026-11-05)](decisions/0069-the-jenkins-jobs-configxml-comes-from-templates.md)
 - [0072 — A `package.json` with a `test` script is a Node test run CI runs](decisions/0072-a-packagejson-with-a-test-script-is-a-node-test-run-ci.md)
 - [0074 — Warnings go to stderr, and the doctor and the notebook filter run outside a workspace](decisions/0074-warnings-go-to-stderr-and-the-doctor-and-the-notebook.md)
+- [0085 — Rust and mixed CI stacks, and disambiguating the editor's workspace root](decisions/0085-rust-and-mixed-ci-stacks-and-disambiguating-the-editor-root.md)
 
 **Git: pull, push and mirrors**
 

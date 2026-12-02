@@ -21,6 +21,7 @@ from aisland.services.base import BaseService
 from aisland.services.jenkins_java import JenkinsJava, choose_java, find_runtimes, newest_versioned_formula
 from aisland.setup import provision
 from aisland.setup.installers import install_brew_packages
+from aisland.workspace import rust as workspace_rust
 from aisland.workspace.projects import get_workspace_root
 
 logger = logging.getLogger(__name__)
@@ -344,9 +345,15 @@ class JenkinsService(BaseService):
         # Jenkins' PATH means every job inherits these without per-Jenkinsfile
         # plumbing. Order: venv first (its `python`/`uv` shadow any system ones),
         # then aisland-vendored tools, then whatever the parent shell exposed.
+        cargo_bin = workspace_rust.cargo_bin_dir()
+        path_entries = [str(venv_bin), str(paths.bin_dir())]
+        if cargo_bin.is_dir():
+            path_entries.append(str(cargo_bin))
+        if os.environ.get("PATH"):
+            path_entries.append(os.environ["PATH"])
         env = {
             "JENKINS_HOME": str(self.service_data_dir),
-            "PATH": f"{venv_bin}:{paths.bin_dir()}:{os.environ.get('PATH', '')}",
+            "PATH": ":".join(path_entries),
         }
         # Jenkins saves its config.xml — which holds the workspace's .env values — readable by everyone, whatever mode
         # aisland wrote it with: the home it lives in is its owner's alone.

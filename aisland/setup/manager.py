@@ -176,6 +176,7 @@ def setup_workspace(non_interactive: bool = False, install_all: bool = False) ->
     failed, skipped = _run_installs(workspace_root, uv_cmd, install_order)
     _report_installs(failed, skipped)
     install_browsers([p for p in install_order if p["name"] not in failed + skipped], venv_bin)
+    provision.check_rust_projects(workspace_root)
 
     # 4. The MCP client files — every workspace MCP server for the Gemini CLI and Claude Code, with absolute venv
     #    paths. After the installs, so the console scripts exist.

@@ -14,7 +14,7 @@ with `act`, and what the generated CI files install. Setting up Jenkins and seed
   (two by default).
 
 ## Check quality gates
-You can run automated quality checks across projects using the `check` command. This includes formatting (`isort`, `black`), linting (`flake8`), type checking (`mypy`), unit tests (`pytest`), and GitHub Actions validation (`act`).
+You can run automated quality checks across projects using the `check` command. This includes formatting (`isort`, `black`), linting (`flake8`), type checking (`mypy`), unit tests (`pytest`), Rust checks (`cargo`: `cargo fmt`, `cargo clippy`, `cargo test` for projects with a `Cargo.toml`), and GitHub Actions validation (`act`).
 
 ```bash
 # Run all checks for all projects
@@ -25,13 +25,15 @@ aisland check lib
 
 # Run a specific tool for all projects
 aisland check pytest
+aisland check cargo
 
 # Run a specific tool for a specific project
 aisland check pytest lib
+aisland check cargo lib
 ```
 
 Each gate runs once and prints `PASS` or `FAIL`; a failed gate shows what it printed, and the command exits 1 naming
-the projects that failed. `isort` and `black` only check, as the generated CI jobs do, and a failure shows the change
+the projects that failed. `isort`, `black`, and `cargo fmt` only check, as the generated CI jobs do, and a failure shows the change
 they would make. To let them rewrite the files instead, add `--write`:
 
 ```bash
@@ -202,6 +204,30 @@ installed. The local stage has a 10-minute limit, the Unit Tests stage 15 and th
 needing it declares it under `[tool.aisland.sys-dependencies]` (`brew = ["node"]`, `userspace = ["node"]`), and
 `aisland setup` installs it. A project without such a folder gets byte-identical files.
 
+## Rust and mixed projects (`stack`)
+
+A project with a `Cargo.toml` — at `<project>/Cargo.toml` for a pure-Rust crate or `<project>/rust/Cargo.toml` beside a
+Python package — gets Rust quality gates (`Rustfmt`, `Clippy`, `Rustdoc`), `Rust Tests` (`cargo test --all-features` and
+`cargo test`), and `Rust Examples` (`examples/*.rs` and `*/examples/*.rs`) across `Jenkinsfile`, `Jenkinsfile.local`
+(each long stage limited to 15 minutes, installing nothing), and `.github/workflows/ci.yml`. Member crates listed in a
+Cargo `[workspace] members` collapse into their Cargo workspace root so Cargo runs once per workspace.
+
+By default (`stack = "auto"`), `aisland jenkins scaffold` inspects `pyproject.toml` and `Cargo.toml` to choose
+`python`, `rust`, or `mixed` (leaving Python-only projects byte-identical). You can override `stack` on every level —
+CLI (`--stack`) overrides the project's `ci` table, which overrides `[ci.variables]`:
+
+```toml
+[ci.variables]
+stack = "auto"                        # auto | python | rust | mixed
+
+[project."models"]
+ci = { stack = "mixed" }
+```
+
+```bash
+aisland jenkins scaffold models --stack rust --force
+```
+
 ## The CI files come from a template set
 
 `aisland jenkins scaffold <project>` works out what CI needs to know about the project — its package, its extras,
@@ -222,8 +248,9 @@ url = "git@github.com:acme/models.git"
 ci = { agent_label = "gpu-pod" }      # this project's own value; `templates = "…"` here picks a set for it alone
 ```
 
-aisland's own set has one variable, `python_versions` (default `"3.12"`): the Python versions `ci.yml`'s unit
-tests run on, space-separated. Several run as a matrix, one job each, and every other job runs on the first:
+aisland's own set has two variables: `python_versions` (default `"3.12"`), the Python versions `ci.yml`'s unit
+tests run on, space-separated (several run as a matrix, one job each, and every other job runs on the first), and
+`stack` (default `"auto"`), which selects `auto`, `python`, `rust`, or `mixed`:
 
 ```toml
 [project."models"]
@@ -271,6 +298,8 @@ The facts a template reads:
 | `extras` | the extras CI installs, `dev` first |
 | `slow_tests` | whether the project registers the `slow` marker |
 | `node_tests` | the project's folders whose `package.json` has a `test` script, relative and sorted (empty: none) |
+| `rust_folders` | the project's Cargo workspace or standalone package roots (`Cargo.toml`), relative and sorted (`"."` at project root; empty: none) |
+| `stack` | the resolved language stack CI runs (`"python"`, `"rust"`, or `"mixed"`) |
 | `browser` | the browser a `playwright` dev dependency needs, or none |
 | `unreleased`, `unreleased_owners` | the workspace dependencies not on PyPI, by name — each installs with `--no-deps`, and the same workspace writes the same files on every machine (`dep.name`, `dep.url`, `dep.ref`), and their owners |
 | `token_owner`, `token_secret` | the GitHub owner whose private repositories CI clones with an app token, and its secrets' prefix |

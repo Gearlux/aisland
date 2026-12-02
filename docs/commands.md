@@ -107,23 +107,23 @@ Options:
 aisland check [OPTIONS] [TOOL] [PROJECT]
 ```
 
-Run the quality gates (isort, black, flake8, mypy, pytest, act): every one, or one TOOL, of every PROJECT or one.
+Run the quality gates (isort, black, flake8, mypy, pytest, cargo, act): every one, or one TOOL, of every PROJECT or one.
 
 Each of the two words is a gate or a project, in either order; one alone may be either.
 
-isort and black only check, and show the change they would make; --write rewrites the files instead.
+isort, black and cargo fmt only check, and show the change they would make; --write rewrites the files instead.
 
 ```text
 aisland check                 every project, every tool
 aisland check models          every tool for models
 aisland check pytest          pytest for every project
-aisland check pytest models   pytest for models
+aisland check cargo models    cargo (fmt, clippy, test) for models
 aisland check --write models  format models, then run the other gates
 ```
 
 Options:
 
-- `--write` — Let isort and black rewrite the files they find; without it they only check.
+- `--write` — Let isort, black and cargo fmt rewrite the files they find; without it they only check.
 - `--help` — Show this message and exit.
 
 ### `aisland clean`
@@ -372,6 +372,7 @@ Generate standard Jenkinsfile, Jenkinsfile.local, and GitHub Actions for a proje
 Options:
 
 - `-f, --force` — Overwrite existing files.
+- `--stack [auto|python|rust|mixed]` — Language stack to generate CI for (overrides workspace.toml; default: auto-detect).
 - `--help` — Show this message and exit.
 
 #### `aisland jenkins start`

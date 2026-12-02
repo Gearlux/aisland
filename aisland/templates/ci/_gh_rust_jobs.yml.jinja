@@ -1,0 +1,53 @@
+
+  rust-quality-gates:
+    name: Rust Quality Gates
+    runs-on: ubuntu-latest
+    steps:
+    - uses: <[ actions['checkout'] ]>
+    - name: Ensure rustfmt and clippy
+      run: rustup component add rustfmt clippy
+<% for folder in rust_folders %>    - name: Run Rustfmt<% if folder != '.' %> (<[ folder ]>)<% endif %>
+<% if folder != '.' %>      working-directory: <[ folder ]>
+<% endif %>      run: cargo fmt --all -- --check
+    - name: Run Clippy<% if folder != '.' %> (<[ folder ]>)<% endif %>
+<% if folder != '.' %>      working-directory: <[ folder ]>
+<% endif %>      run: |
+        cargo clippy --all-targets --all-features -- -D warnings
+        cargo clippy --all-targets -- -D warnings
+    - name: Run Rustdoc<% if folder != '.' %> (<[ folder ]>)<% endif %>
+<% if folder != '.' %>      working-directory: <[ folder ]>
+<% endif %>      env:
+        RUSTDOCFLAGS: -D warnings
+      run: cargo doc --no-deps --all-features
+<% endfor %>
+  rust-tests:
+    name: Rust Tests
+    needs: [rust-quality-gates]
+    runs-on: ubuntu-latest
+    timeout-minutes: <[ runner_limits['Rust Tests'] ]>
+    steps:
+    - uses: <[ actions['checkout'] ]>
+<% for folder in rust_folders %>    - name: Run Cargo Tests<% if folder != '.' %> (<[ folder ]>)<% endif %>
+<% if folder != '.' %>      working-directory: <[ folder ]>
+<% endif %>      run: |
+        cargo test --all-features
+        cargo test
+<% endfor %>
+  rust-examples:
+    name: Rust Examples
+    needs: [rust-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: <[ runner_limits['Rust Examples'] ]>
+    steps:
+    - uses: <[ actions['checkout'] ]>
+<% for folder in rust_folders %>    - name: Verify Rust Examples<% if folder != '.' %> (<[ folder ]>)<% endif %>
+<% if folder != '.' %>      working-directory: <[ folder ]>
+<% endif %>      run: |
+        for f in examples/*.rs */examples/*.rs; do
+          if [ -f "$f" ]; then
+            ex="$(basename "$f" .rs)"
+            echo "Verifying Rust example $ex ($f)..."
+            cargo run --all-features --example "$ex"
+          fi
+        done
+<% endfor %>

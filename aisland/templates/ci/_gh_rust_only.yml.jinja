@@ -1,0 +1,9 @@
+name: <[ title ]> CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:<% include '_gh_rust_jobs.yml.jinja' %>
