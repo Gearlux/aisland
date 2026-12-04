@@ -1,15 +1,15 @@
-# On Linux the container engine is the system's (2026-10-29)
+# On Linux the container engine is the system's
 
 ## Context
 
-`aisland services start` started Docker first by default, and Docker meant Colima: on Linux, where Colima is no tool
-aisland installs, the start raised before Jenkins was reached.
+`aisland services start` starts Docker first, and on macOS Docker means Colima (record 0009). On Linux, where Colima
+is no tool aisland installs, a Colima start raised before Jenkins was reached.
 
 ## Decision
 
 `docker_service()` is `LinuxDockerService` on Linux: the system's Docker Engine, checked with `docker info` and never
 installed, started, stopped or wiped by aisland (all of that takes root). Of several services, one that fails is
-reported and the others still start (`registry._each`), the rule `failures.py` already stated.
+reported and the others still start (`registry._each`, record 0051).
 
 ## Consequences
 

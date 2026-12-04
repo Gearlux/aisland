@@ -1,7 +1,7 @@
 # aisland — architecture
 
 For contributors: what aisland is built of and why. This page is the map; each decision behind it is a record of its
-own under [`decisions/`](decisions/), with the measurements and dates that led there. Usage lives in
+own under [`decisions/`](decisions/), with the measurements that led there. Usage lives in
 [`../README.md`](../README.md) and the pages it indexes under `docs/`; the rules an agent working on aisland follows
 live in [`../AGENTS.md`](../AGENTS.md). These cross-link and never duplicate.
 
@@ -62,8 +62,8 @@ The subpackages are layers, and import-linter holds them (`[tool.importlinter]` 
   are copied to and run where aisland is not installed (the remote end of a tunnel, a wheels zip).
 
 When a lower layer needs something from a higher one, the piece moves down; when a command drives a lower layer, the
-command moves up. That is how the layering was reached on 2026-11-06, when ten imports going up a layer were all
-that kept `workspace`, `setup`, `ci` and `services` in cycles.
+command moves up. Ten imports going up a layer were all that kept `workspace`, `setup`, `ci` and `services` in
+cycles; each was resolved that way.
 
 ## The gateways
 
@@ -125,18 +125,18 @@ workspace the CLI refuses every command that works on one before it writes anyth
 
 ## The decisions
 
-Every record runs Context, Decision, Consequences, Example and "What you may change"; where its title carries a date,
-that is when it was decided, and an amendment says its own date. A record is changed when its mechanism changes; a
-mechanism that is replaced gets a new record, and the old one says which supersedes it.
+Every record runs Context, Decision, Consequences, Example and "What you may change", and states the decision as it
+stands. A record is rewritten when its mechanism changes; a mechanism that is replaced gets a new record, and the old
+one shrinks to a line naming the record that replaced it.
 
 **The workspace, its projects and its file**
 
 - [0001 — Project sources are a two-layer registry, and only the committed layer reaches a committed file](decisions/0001-project-sources-are-a-two-layer-registry-and-only.md)
 - [0011 — A dev dependency that needs more than pip is declared by the dependency itself](decisions/0011-a-dev-dependency-that-needs-more-than-pip-is-declared.md)
-- [0027 — From a checkout aisland finds everything from its own place; from a wheel, from where it runs (2026-10-19)](decisions/0027-from-a-checkout-aisland-finds-everything-from-its-own.md)
-- [0028 — A folder of projects is a workspace: its subfolders are read as submodules (2026-10-19)](decisions/0028-a-folder-of-projects-is-a-workspace-its-subfolders.md)
-- [0029 — Every workspace gets aisland's agent commands and rules (2026-10-20)](decisions/0029-every-workspace-gets-aislands-agent-commands-and-rules.md)
-- [0030 — A link to a folder of the workspace is a short name, never a project (2026-10-21)](decisions/0030-a-link-to-a-folder-of-the-workspace-is-a-short-name.md)
+- [0027 — From a checkout aisland finds everything from its own place; from a wheel, from where it runs](decisions/0027-from-a-checkout-aisland-finds-everything-from-its-own.md)
+- [0028 — A folder of projects is a workspace: its subfolders are read as submodules](decisions/0028-a-folder-of-projects-is-a-workspace-its-subfolders.md)
+- [0029 — Every workspace gets aisland's agent commands and rules](decisions/0029-every-workspace-gets-aislands-agent-commands-and-rules.md)
+- [0030 — A link to a folder of the workspace is a short name, never a project](decisions/0030-a-link-to-a-folder-of-the-workspace-is-a-short-name.md)
 - [0033 — A project declares what it brings; aisland finds it in two stages and the project never imports aisland](decisions/0033-a-project-declares-what-it-brings-aisland-finds.md)
 - [0034 — `workspace.toml`: the workspace written down like `.gitmodules`, kept current by setup](decisions/0034-workspacetoml-the-workspace-written-down-like-gitmodules.md)
 - [0035 — `aisland workspace configure`: one set of commands built from each plugin's keys; `source` the first](decisions/0035-aisland-workspace-configure-one-set-of-commands-built.md)
@@ -144,18 +144,18 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0037 — A clone the workspace does not list: setup adds it as a submodule](decisions/0037-a-clone-the-workspace-does-not-list-setup-adds.md)
 - [0038 — Which projects a machine has: the `active` key marks a project optional, its value the default](decisions/0038-which-projects-a-machine-has-the-active-key-marks.md)
 - [0039 — What each project installs: selections the projects declare, committed in `workspace.toml`](decisions/0039-what-each-project-installs-selections-the-projects.md)
-- [0040 — An extra a project marks is installed only when named (2026-10-23)](decisions/0040-an-extra-a-project-marks-is-installed-only-when-named.md)
-- [0041 — A project's wheels folder is a find-links path of the generated `uv.toml` (2026-10-23)](decisions/0041-a-projects-wheels-folder-is-a-find-links-path.md)
-- [0042 — The workspace's name can be written in `workspace.toml` (2026-10-23)](decisions/0042-the-workspaces-name-can-be-written-in-workspacetoml.md)
+- [0040 — An extra a project marks is installed only when named](decisions/0040-an-extra-a-project-marks-is-installed-only-when-named.md)
+- [0041 — A project's wheels folder is a find-links path of the generated `uv.toml`](decisions/0041-a-projects-wheels-folder-is-a-find-links-path.md)
+- [0042 — The workspace's name can be written in `workspace.toml`](decisions/0042-the-workspaces-name-can-be-written-in-workspacetoml.md)
 - [0043 — System tools: declared by the projects, checked before installing, aisland's own in the package](decisions/0043-system-tools-declared-by-the-projects-checked-before.md)
 - [0045 — A project is the workspace's own by its GitHub remote: no organisation is written into aisland](decisions/0045-a-project-is-the-workspaces-own-by-its-github-remote-no.md)
-- [0046 — `--extra NAME`: one uv command installs the project with its wheels (2026-10-27)](decisions/0046-extra-name-one-uv-command-installs-the-project.md)
-- [0050 — The example environment: each project lists its variables, aisland concatenates them (2026-10-27)](decisions/0050-the-example-environment-each-project-lists-its-variables.md)
-- [0054 — A project names its click CLIs, and the package names nothing of the workspace it was written in (2026-10-28)](decisions/0054-a-project-names-its-click-clis-and-the-package-names.md)
-- [0057 — `.env` is read as the shell reads it, by one reader (2026-10-28)](decisions/0057-env-is-read-as-the-shell-reads-it-by-one-reader.md)
-- [0058 — A failed `init` removes the folder it made (2026-10-28)](decisions/0058-a-failed-init-removes-the-folder-it-made.md)
-- [0067 — `workspace.toml` says its format, and a key nobody reads is named (2026-10-30)](decisions/0067-workspacetoml-says-its-format-and-a-key-nobody-reads.md)
-- [0070 — A project's `pyproject.toml` and `.gitmodules` each have one reader (2026-10-30)](decisions/0070-a-projects-pyprojecttoml-and-gitmodules-each-have.md)
+- [0046 — `--extra NAME`: one uv command installs the project with its wheels](decisions/0046-extra-name-one-uv-command-installs-the-project.md)
+- [0050 — The example environment: each project lists its variables, aisland concatenates them](decisions/0050-the-example-environment-each-project-lists-its-variables.md)
+- [0054 — A project names its click CLIs, and the package names nothing of the workspace it was written in](decisions/0054-a-project-names-its-click-clis-and-the-package-names.md)
+- [0057 — `.env` is read as the shell reads it, by one reader](decisions/0057-env-is-read-as-the-shell-reads-it-by-one-reader.md)
+- [0058 — A failed `init` removes the folder it made](decisions/0058-a-failed-init-removes-the-folder-it-made.md)
+- [0067 — `workspace.toml` says its format, and a key nobody reads is named](decisions/0067-workspacetoml-says-its-format-and-a-key-nobody-reads.md)
+- [0070 — A project's `pyproject.toml` and `.gitmodules` each have one reader](decisions/0070-a-projects-pyprojecttoml-and-gitmodules-each-have.md)
 - [0075 — A workspace combines harness sets](decisions/0075-a-workspace-combines-harness-sets.md)
 - [0076 — A checkout of aisland is one only where a workspace lists it](decisions/0076-a-checkout-of-aisland-is-one-only-where-a-workspace.md)
 - [0091 — What setup installs and generates: dependency cycles together, files rewritten from discovery](decisions/0091-what-setup-installs-and-generates.md)
@@ -163,17 +163,17 @@ mechanism that is replaced gets a new record, and the old one says which superse
 **Editor, shell and MCP**
 
 - [0002 — The VS Code workspace file is generated per machine, never tracked](decisions/0002-the-vs-code-workspace-file-is-generated-per-machine.md)
-- [0003 — aisland's tools are its own MCP server, a chosen set (2026-10-21)](decisions/0003-aislands-tools-are-its-own-mcp-server-a-chosen-set.md)
-- [0004 — The editor's theme and colours are a per-machine choice laid over the generated workspace file (2026-10-21)](decisions/0004-the-editors-theme-and-colours-are-a-per-machine-choice.md)
-- [0005 — Completion install is a command, not a section of the bootstrap script (2026-07-31)](decisions/0005-completion-install-is-a-command-not-a-section.md)
-- [0006 — The completion block leaves a non-interactive shell before it runs anything (2026-10-20)](decisions/0006-the-completion-block-leaves-a-non-interactive-shell.md)
-- [0007 — TAB on an empty word offers a command's options (2026-10-21)](decisions/0007-tab-on-an-empty-word-offers-a-commands-options.md)
-- [0031 — Every MCP server is started with the workspace's environment (2026-10-21)](decisions/0031-every-mcp-server-is-started-with-the-workspaces.md)
-- [0032 — A terminal on the remote machine rides the VS Code tunnel it already runs (2026-10-21)](decisions/0032-a-terminal-on-the-remote-machine-rides-the-vs-code.md)
-- [0053 — `aisland --help` works out the projects' services once per run (2026-10-28)](decisions/0053-aisland-help-works-out-the-projects-services-once-per.md)
-- [0055 — The commands print the real install line, and every command is on a page (2026-10-28)](decisions/0055-the-commands-print-the-real-install-line-and-every.md)
-- [0063 — Listing the services imports no project's code (2026-10-29)](decisions/0063-listing-the-services-imports-no-projects-code.md)
-- [0065 — The MCP service tools take any service of the workspace (2026-10-29)](decisions/0065-the-mcp-service-tools-take-any-service-of-the-workspace.md)
+- [0003 — aisland's tools are its own MCP server, a chosen set](decisions/0003-aislands-tools-are-its-own-mcp-server-a-chosen-set.md)
+- [0004 — The editor's theme and colours are a per-machine choice laid over the generated workspace file](decisions/0004-the-editors-theme-and-colours-are-a-per-machine-choice.md)
+- [0005 — Completion install is a command, not a section of the bootstrap script](decisions/0005-completion-install-is-a-command-not-a-section.md)
+- [0006 — The completion block leaves a non-interactive shell before it runs anything](decisions/0006-the-completion-block-leaves-a-non-interactive-shell.md)
+- [0007 — TAB on an empty word offers a command's options](decisions/0007-tab-on-an-empty-word-offers-a-commands-options.md)
+- [0031 — Every MCP server is started with the workspace's environment](decisions/0031-every-mcp-server-is-started-with-the-workspaces.md)
+- [0032 — A terminal on the remote machine rides the VS Code tunnel it already runs](decisions/0032-a-terminal-on-the-remote-machine-rides-the-vs-code.md)
+- [0053 — `aisland --help` works out the projects' services once per run](decisions/0053-aisland-help-works-out-the-projects-services-once-per.md)
+- [0055 — The commands print the real install line, and every command is on a page](decisions/0055-the-commands-print-the-real-install-line-and-every.md)
+- [0063 — Listing the services imports no project's code](decisions/0063-listing-the-services-imports-no-projects-code.md)
+- [0065 — The MCP service tools take any service of the workspace](decisions/0065-the-mcp-service-tools-take-any-service-of-the-workspace.md)
 - [0088 — The tunnel is one detached process per machine, and its pid is checked before it is signalled](decisions/0088-the-tunnel-is-one-detached-process-per-machine.md)
 
 **Services and Jenkins**
@@ -181,9 +181,9 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0009 — A containerised service pins its image by digest and is told what the VM shares](decisions/0009-a-containerised-service-pins-its-image-by-digest.md)
 - [0018 — Jenkins runs on the Java its WAR accepts, by full path](decisions/0018-jenkins-runs-on-the-java-its-war-accepts-by-full-path.md)
 - [0044 — A service a project brings: declared in its `pyproject.toml`, or a class of its own that imports nothing of aisland](decisions/0044-a-service-a-project-brings-declared-in-its-pyprojecttoml.md)
-- [0052 — aisland installs its own tools when a feature first needs one, after asking (2026-10-28)](decisions/0052-aisland-installs-its-own-tools-when-a-feature-first.md)
-- [0056 — Jenkins' port is written once (2026-10-28)](decisions/0056-jenkins-port-is-written-once.md)
-- [0064 — On Linux the container engine is the system's (2026-10-29)](decisions/0064-on-linux-the-container-engine-is-the-systems.md)
+- [0052 — aisland installs its own tools when a feature first needs one, after asking](decisions/0052-aisland-installs-its-own-tools-when-a-feature-first.md)
+- [0056 — Jenkins' port is written once](decisions/0056-jenkins-port-is-written-once.md)
+- [0064 — On Linux the container engine is the system's](decisions/0064-on-linux-the-container-engine-is-the-systems.md)
 - [0090 — The supervisor owns every service, and what a service downloads is pinned](decisions/0090-the-supervisor-owns-every-service.md)
 
 **CI, tests and the doctor**
@@ -194,11 +194,11 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0014 — A recurring environment skew becomes a doctor check, not a note](decisions/0014-a-recurring-environment-skew-becomes-a-doctor-check.md)
 - [0015 — Every pytest run of a workspace project is recorded, and the split is read from the record](decisions/0015-every-pytest-run-of-a-workspace-project-is-recorded.md)
 - [0047 — The test-run record can be turned off per workspace, project or machine](decisions/0047-the-test-run-record-can-be-turned-off-per-workspace.md)
-- [0059 — aisland's fast run is parallel (2026-10-28)](decisions/0059-aislands-fast-run-is-parallel.md)
-- [0060 — A project off GitHub never names one in its CI files (2026-10-28)](decisions/0060-a-project-off-github-never-names-one-in-its-ci-files.md)
-- [0061 — The test-run record is written only in an aisland workspace (2026-10-29)](decisions/0061-the-test-run-record-is-written-only-in-an-aisland.md)
-- [0068 — The CI files come from a template set (2026-10-30)](decisions/0068-the-ci-files-come-from-a-template-set.md)
-- [0069 — The Jenkins jobs' `config.xml` comes from templates that escape every value (2026-11-05)](decisions/0069-the-jenkins-jobs-configxml-comes-from-templates.md)
+- [0059 — aisland's fast run is parallel](decisions/0059-aislands-fast-run-is-parallel.md)
+- [0060 — A project off GitHub never names one in its CI files](decisions/0060-a-project-off-github-never-names-one-in-its-ci-files.md)
+- [0061 — The test-run record is written only in an aisland workspace](decisions/0061-the-test-run-record-is-written-only-in-an-aisland.md)
+- [0068 — The CI files come from a template set](decisions/0068-the-ci-files-come-from-a-template-set.md)
+- [0069 — The Jenkins jobs' `config.xml` comes from templates that escape every value](decisions/0069-the-jenkins-jobs-configxml-comes-from-templates.md)
 - [0072 — A `package.json` with a `test` script is a Node test run CI runs](decisions/0072-a-packagejson-with-a-test-script-is-a-node-test-run-ci.md)
 - [0074 — Warnings go to stderr, and the doctor and the notebook filter run outside a workspace](decisions/0074-warnings-go-to-stderr-and-the-doctor-and-the-notebook.md)
 - [0085 — Rust and mixed CI stacks, and disambiguating the editor's workspace root](decisions/0085-rust-and-mixed-ci-stacks-and-disambiguating-the-editor-root.md)
@@ -209,29 +209,29 @@ mechanism that is replaced gets a new record, and the old one says which superse
 
 - [0016 — `pull-all` settles a submodule pointer only to a commit holding both sides](decisions/0016-pull-all-settles-a-submodule-pointer-only-to-a-commit.md)
 - [0017 — A root without an origin remote is not pulled or pushed, and its submodules follow their own branch](decisions/0017-a-root-without-an-origin-remote-is-not-pulled-or-pushed.md)
-- [0024 — A mirror is push-only, fast-forward-only, and copies the primary (2026-10-16)](decisions/0024-a-mirror-is-push-only-fast-forward-only-and-copies.md)
+- [0024 — A mirror is push-only, fast-forward-only, and copies the primary](decisions/0024-a-mirror-is-push-only-fast-forward-only-and-copies.md)
 - [0073 — A git command that reaches a remote gives up on one that stops sending](decisions/0073-a-git-command-that-reaches-a-remote-gives-up-on.md)
 
 **Wheels**
 
 - [0019 — A project installed outside the workspace gets its unpublished dependencies as wheels](decisions/0019-a-project-installed-outside-the-workspace-gets.md)
 - [0020 — What `aisland wheels` builds is a scope, and the install is one generic script naming each wheel by its file](decisions/0020-what-aisland-wheels-builds-is-a-scope-and-the-install.md)
-- [0021 — The wheels folder is the machine's: ignored unless `--commit`, carried as one self-installing zip (2026-10-18)](decisions/0021-the-wheels-folder-is-the-machines-ignored-unless-commit.md)
-- [0022 — `--include-project`: the project's own wheel, installed in place of its folder (2026-10-21)](decisions/0022-include-project-the-projects-own-wheel-installed.md)
-- [0023 — `--bundle`: one wheel, one name (2026-10-23)](decisions/0023-bundle-one-wheel-one-name.md)
-- [0025 — `--force` builds a dirty project from its working tree, and says so (2026-10-20)](decisions/0025-force-builds-a-dirty-project-from-its-working-tree.md)
-- [0026 — `--no-check` builds the wheels and checks nothing, and says so (2026-10-20)](decisions/0026-no-check-builds-the-wheels-and-checks-nothing-and-says.md)
-- [0048 — `aisland wheels prune`: old wheel versions leave the history; `reset` follows on every other clone (2026-10-27)](decisions/0048-aisland-wheels-prune-old-wheel-versions-leave.md)
-- [0049 — A project not on GitHub gets wheels that say nothing of GitHub (2026-11-03)](decisions/0049-a-project-not-on-github-gets-wheels-that-say-nothing.md)
+- [0021 — The wheels folder is the machine's: ignored unless `--commit`, carried as one self-installing zip](decisions/0021-the-wheels-folder-is-the-machines-ignored-unless-commit.md)
+- [0022 — `--include-project`: the project's own wheel, installed in place of its folder](decisions/0022-include-project-the-projects-own-wheel-installed.md)
+- [0023 — `--bundle`: one wheel, one name](decisions/0023-bundle-one-wheel-one-name.md)
+- [0025 — `--force` builds a dirty project from its working tree, and says so](decisions/0025-force-builds-a-dirty-project-from-its-working-tree.md)
+- [0026 — `--no-check` builds the wheels and checks nothing, and says so](decisions/0026-no-check-builds-the-wheels-and-checks-nothing-and-says.md)
+- [0048 — `aisland wheels prune`: old wheel versions leave the history; `reset` follows on every other clone](decisions/0048-aisland-wheels-prune-old-wheel-versions-leave.md)
+- [0049 — A project not on GitHub gets wheels that say nothing of GitHub](decisions/0049-a-project-not-on-github-gets-wheels-that-say-nothing.md)
 - [0094 — The detail of the wheels check, the completion families and the folder git aliases](decisions/0094-the-detail-of-the-wheels-check-the-completion-families-and-the-git-aliases.md)
 
 **Housekeeping and the shape of the code**
 
 - [0008 — Reclaiming a checkout's disk is a MOVE into a dated store, and it is per-project](decisions/0008-reclaiming-a-checkouts-disk-is-a-move-into-a-dated-store.md)
-- [0051 — A command that prints an `Error:` line exits 1 (2026-10-27)](decisions/0051-a-command-that-prints-an-error-line-exits-1.md)
-- [0062 — One exception root, and `--debug` (2026-10-29)](decisions/0062-one-exception-root-and-debug.md)
-- [0066 — `manager.py` is split by what each part does (2026-10-29)](decisions/0066-managerpy-is-split-by-what-each-part-does.md)
-- [0071 — A diagnostic is a debug record `--debug` shows, never output (2026-10-30)](decisions/0071-a-diagnostic-is-a-debug-record-debug-shows-never-output.md)
+- [0051 — A command that prints an `Error:` line exits 1](decisions/0051-a-command-that-prints-an-error-line-exits-1.md)
+- [0062 — One exception root, and `--debug`](decisions/0062-one-exception-root-and-debug.md)
+- [0066 — `manager.py` is split by what each part does](decisions/0066-managerpy-is-split-by-what-each-part-does.md)
+- [0071 — A diagnostic is a debug record `--debug` shows, never output](decisions/0071-a-diagnostic-is-a-debug-record-debug-shows-never-output.md)
 - [0077 — The CLI, the CI scaffold and the wheels run are split by what they do](decisions/0077-the-cli-the-ci-scaffold-and-the-wheels-run-are-split.md)
 - [0078 — Imports at the top, containers typed, one completion guard](decisions/0078-imports-at-the-top-containers-typed-one-completion-guard.md)
 - [0079 — TOML is written by tomlkit, and the release review's setup, wheels and CI fixes](decisions/0079-toml-is-written-by-tomlkit-and-the-release-reviews-setup-fixes.md)

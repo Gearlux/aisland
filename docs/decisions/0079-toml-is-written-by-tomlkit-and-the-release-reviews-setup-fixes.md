@@ -1,33 +1,24 @@
 # TOML is written by tomlkit, and the release review's setup, wheels and CI fixes
 
-*2026-11-08* (follows "Imports at the top, containers typed, one completion guard")
+(follows record 0078)
 
 ## Context
 
-The 0.1.0 review of setup, the wheels run, the CI scaffold and the workspace model found one class of defect three
-times over: a serializer of aisland's own. `uv_config._emit_uv_toml` pasted each string into `"…"` unescaped and wrote a
-list of tables as Python's repr, so one project's `[[index]]` table, a backslash path or a marker holding `"` made
-the root `uv.toml` unreadable — and every install of the workspace reads it. `workspace.file.render` rebuilt the
-committed `workspace.toml` from its parsed data on every `refresh` and `set_settings`: a person's comments vanished and a
-date came back as text, while the file's own header said "the rest is yours to edit". `wheels.extra` inserted its
-block by line into a `[project.optional-dependencies]` header and missed the same table written inline
-(`optional-dependencies = { … }`), as dotted keys or as `[tool.uv] sources = { … }`; the write then failed after every
-wheel was built and the wheels folder replaced.
+A release review of setup, the wheels run, the CI scaffold and the workspace model found one class of defect three
+times over: a TOML serializer of aisland's own. One pasted strings into `"…"` unescaped and wrote a list of tables as
+Python's repr, so one project's `[[index]]` table made the root `uv.toml` — read by every install — unreadable; one
+rebuilt the committed `workspace.toml` from its parsed data, so a person's comments vanished; one inserted the
+`--extra` block by line and missed the same table written inline or dotted, failing after every wheel was built.
 
-Beside it the review found writes that fail open or leave work behind: a Jenkins that answered the linter with 403 or
-500 had the Jenkinsfile written as validated; a failed wheels check left the clone's `wheels/` and `pyproject.toml`
-rewritten; a PyPI wheel listed without a SHA-256 was accepted unchecked; the import check had no time limit; `.env`
-was edited without a lock and its FIRST assignment replaced while the shell keeps the LAST; setup dropped the projects
-activation could not bring in line and exited 0; `.gemini/settings.json` was written over whole; a broken
-`pyproject.toml` of an unrelated project stopped `aisland wheels` with a raw `TOMLDecodeError`. And `aisland wheels
-prune` left a mirror's refs on the old history, so the next `aisland workspace mirror sync` saw every branch
-"ahead" and named a merge that brought the stripped wheels back.
+Beside it: writes that fail open or leave work behind (a Jenkinsfile written as validated when the linter answered
+403; a failed wheels check leaving the clone's files rewritten; a PyPI wheel without a SHA-256 accepted unchecked;
+`.env`'s FIRST assignment replaced while the shell keeps the LAST), and a mirror left on the old history after a
+prune, so the next sync named a merge that brought the stripped wheels back.
 
 ## Decision
 
-- **tomlkit writes every TOML file aisland writes** [toml-writer] — a base dependency (`tomlkit>=0.12.0`: every test
-  of the three writers passes on it as on 0.15), kept out of the standard-library-only modules by the `stdlib-only`
-  contract. Reading stays `tomllib` (`pyproject.py`, `workspace.file.read`).
+- **tomlkit writes every TOML file aisland writes** [toml-writer] — a base dependency (`tomlkit>=0.12.0`, the floor
+  the three writers' tests pass on), kept out of the standard-library-only modules by the `stdlib-only` contract. Reading stays `tomllib` (`pyproject.py`, `workspace.file.read`).
   - `workspace.toml` is EDITED: `render(workspace, name, text)` parses the file as it is and syncs it to the
     `WorkspaceFile` — a key gone is deleted, a changed value replaced where it stands, a new key or project added at
     the end, a value equal to the one written left as written. The how-to (the comment block opening with the file's
@@ -48,9 +39,9 @@ prune` left a mirror's refs on the old history, so the next `aisland workspace m
   (`workspace/prune_record.py`, below both layers): a mirror's branch or tag on a commit a prune rewrote receives the
   primary's commit — a descendant of the rewritten twin — leased on the mirror's commit, never fetched; the record
   goes too, so a clone of the mirror can `reset`; commits pushed to the mirror on top of the old history are refused
-  with a `cherry-pick` of exactly them. ADR 0024's "never force" keeps every other case; the lease is what keeps a push
+  with a `cherry-pick` of exactly them. Record 0024's "never force" keeps every other case; the lease is what keeps a push
   made to the mirror meanwhile.
-- The rest: `.env` is written under one lock (`data/env.lock`) and its LAST assignment replaced, `export` kept;
+- The rest: `.env` is written under one lock (`atomic.locked`) and its LAST assignment replaced, `export` kept;
   setup reports each project `activation.reconcile` could not bring in line; the MCP client files keep every key but
   `mcpServers`, and one that is no JSON object is reported and left; `aisland wheels`' projects come from
   `Workspace.folders`, a broken `pyproject.toml` raised only where the run needs that project, two projects of one
@@ -68,7 +59,7 @@ prune` left a mirror's refs on the old history, so the next `aisland workspace m
 - A first `--extra` on a project with an inline `optional-dependencies` rewrites that one table as a table of its own.
 - Pruning a mirrored project takes one more command (drop the mirror's refs), and the next sync pushes every rewritten
   branch with a lease.
-- A failed wheels check no longer leaves its wheels to inspect; the report names what failed.
+- A failed wheels check leaves no wheels to inspect; the report names what failed.
 
 ## Example
 

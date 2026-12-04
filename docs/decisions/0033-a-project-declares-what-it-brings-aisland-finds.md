@@ -1,13 +1,12 @@
 # A project declares what it brings; aisland finds it in two stages and the project never imports aisland
 
-*2026-10-22* [declarations]
+[declarations]
 
 ## Context
 
-aisland hard-coded what belongs to the projects: the `framework` and `tracker` selections are a trainer's ideas
-(`selection.py`'s `FRAMEWORKS`, `TRACKERS`), and the services each project needs (`aim`, `clearml`, `labelstudio`,
-`fiftyone`, `iqengine`) lived in `aisland/services/`. A workspace without the trainer still offered `aisland
-framework set`, and a project could not bring a service of its own.
+Some of what a workspace needs belongs to its projects: the `framework` and `tracker` selections are a
+trainer's ideas, and a tracking server or a viewer is a service of the project that uses it. Written into aisland,
+a workspace without the trainer still offers its selections, and a project cannot bring a service of its own.
 
 ## Decision
 
@@ -28,9 +27,8 @@ plugins in aisland (the hard-coding this replaces).
   with one line naming the file and the line of the table.
 - Choices offered for a selection no project defines are reported, not refused: a workspace without the defining
   project, or with it switched off, still sets up.
-- The later steps of the redesign built on this: `workspace.toml` and the generated `aisland workspace configure`,
-  the trainer declaring `framework`/`tracker`, and services declared by the projects that need them (the records
-  below).
+- `aisland workspace configure` (record 0035), the selections (record 0039) and the projects' services (record 0044)
+  build on this.
 
 ## Example
 

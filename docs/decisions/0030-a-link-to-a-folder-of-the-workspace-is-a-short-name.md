@@ -1,11 +1,10 @@
-# A link to a folder of the workspace is a short name, never a project (2026-10-21)
+# A link to a folder of the workspace is a short name, never a project
 
 ## Context
 
-A workspace may give its long project folders short names by links in its root (`ml -> machine_learning`,
-`od -> object_detection/`). Every loop that looked for projects asked `is_dir()`, which follows a
-link, so each such folder was a project twice: `aisland setup`'s extras prompt listed `machine_learning, ml`, `mypy.ini`
-gained `od` and `od/torchsig` beside the real paths, and the install, pyright and the VS Code folder list did the
+A workspace may give its long project folders short names by links in its root (`ml -> machine_learning`). A loop
+that looks for projects with `is_dir()` follows the link, so each such folder is a project twice: `aisland setup`'s
+extras prompt listed `machine_learning, ml`, and `mypy.ini`, the install, pyright and the VS Code folder list did the
 same.
 
 ## Decision
@@ -30,17 +29,17 @@ same.
   found either: a project lives in a project folder, a link only names one.
 - Setup only appends to `mypy.ini`: entries an earlier setup added through a link stay until removed by hand.
 - A workspace without such links gets byte-identical files.
-- `workspace.toml` writes the short name as the project's `path` (decided 2026-10-21: links come back as direct
-  checkouts): a root link to a project, or a folder checked out under a name other than its repository's (the
-  project is then named after its repository), is written as `path`; `init --from` clones the project straight into
-  that folder — never a link, which stays a choice a user makes by hand. (The `alias` key the removed
-  `<name>.workspace.toml` carried for this is gone with it.)
+- `workspace.toml` writes the short name as the project's `path` (user ruling: links come back as direct
+  checkouts): a root link to a project, or a folder checked out under a name other than its repository's (the project
+  is then named after its repository), is written as `path`; `init --from` clones the project straight into that
+  folder — never a link, which stays a choice a user makes by hand.
 
 ## Example
 
 ```python
 from pathlib import Path
-from aisland import editor_files, locations
+from aisland import locations
+from aisland.setup import editor_files
 
 root = Path("~/acme").expanduser()        # ml -> machine_learning, od -> object_detection/
 locations.is_alias(root / "ml", root)     # True

@@ -1,4 +1,4 @@
-# aisland's fast run is parallel (2026-10-28)
+# aisland's fast run is parallel
 
 ## Context
 
@@ -17,8 +17,7 @@ GitHub runner has.
 
 ## Consequences
 
-A single test file starts four workers (`-n 0` for one process). A test that shares state across processes would now
-fail; none did.
+A single test file starts four workers (`-n 0` for one process). A test that shares state across processes fails.
 
 ## Example
 

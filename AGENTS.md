@@ -358,7 +358,7 @@ One module touches each outside thing; a new call goes through it, a module's ow
 - **`docs/commands.md` is rendered from the click tree**: a changed help or option rewrites it
   (`AISLAND_WRITE_COMMANDS=1 pytest -n 0 tests/test_docs.py -k command_reference`).
 - **Records:** a new mechanism is a new record with the next number and its index line in `docs/architecture.md`; a
-  changed one amends its record. Records keep dates and measurements; user pages carry none.
+  changed one rewrites its record. Records keep measurements, undated; user pages carry none.
 - **User docs name no project of the workspace aisland is developed in, nor a company.** Pages and `--help` use
   `acme`, `models`, `tools`, `viewer`, `app`, `lib`; records, the CHANGELOG and `examples/` name a project by role —
   `planner`, `trainer`, `corelib`, `datasets`, `vision`, `compiler`, `labels`, `canvas`, `curator`, `detector`;

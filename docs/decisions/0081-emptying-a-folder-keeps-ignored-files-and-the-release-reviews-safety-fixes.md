@@ -1,10 +1,10 @@
 # Emptying a project folder keeps its ignored files, and the release review's safety fixes
 
-*2026-11-10* (follows "The release review's service, tunnel and MCP fixes")
+(follows record 0080)
 
 ## Context
 
-The third 0.1.0 review found what deletes, overwrites or asks where nothing should. `git submodule deinit` without
+A release review found what deletes, overwrites or asks where nothing should. `git submodule deinit` without
 `-f` refuses uncommitted work, yet deletes what git ignores with the rest of the folder: switching a project to a
 `pypi` source, or `configure active set <p> false`, deleted a run's checkpoint under `runs/` and exited 0. `wheels
 prune` kept the wheels of every branch and tag but not of the commit the workspace root records, so the root was
@@ -53,3 +53,17 @@ Each is pinned by a test that failed before the change (`tests/test_sources.py`,
 `tests/test_jenkins_scaffold.py`, `tests/test_packaging.py`). A person whose project folder holds ignored data runs
 `aisland clean <project>` before the change; nothing is deleted for them. The other projects' generated Jenkinsfiles
 take the quoting at their next `aisland jenkins scaffold --force`.
+
+## Example
+
+```text
+$ aisland workspace configure active set models false
+Error: models: models holds git-ignored files emptying it would delete for good (runs/ckpt-12.pt); move them into a backup with `aisland clean models`, then run this again
+```
+
+## What you may change
+
+- Which ignored content counts as made again (`projects.ignored_content`), the wording of every refusal.
+- What must not change: a folder is never emptied over ignored data; nothing asks under `setup -y` or without a
+  terminal; the MCP client files keep every server aisland did not write; a template set writes only inside its
+  project.

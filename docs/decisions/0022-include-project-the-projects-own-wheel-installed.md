@@ -1,10 +1,10 @@
-# `--include-project`: the project's own wheel, installed in place of its folder (2026-10-21)
+# `--include-project`: the project's own wheel, installed in place of its folder
 
 ## Context
 
-`aisland wheels build` shipped what a project NEEDS; the project itself was installed editable from its
-folder, so the other machine needed a checkout of it. The maintainer asked for an option that builds the named
-project's wheel too, and for its zip to install from any folder (option 2 of the choice put to them).
+`aisland wheels build` ships what a project NEEDS; the project itself is installed editable from its folder, so the
+other machine needs a checkout of it. The maintainer asked for an option that builds the named project's wheel too,
+and for its zip to install from any folder.
 
 ## Decision
 
@@ -22,10 +22,9 @@ project's wheel too, and for its zip to install from any folder (option 2 of the
   still refuses another project's `pyproject.toml`, and a `wheels/` whose `*.whl` belong to someone else (the
   unpacked `wheels.yaml` names another project, or there is none) — it would delete them.
 
-Rejected:
-- **A `needed`/`target` field in `wheels.yaml`**: the file already names its project, and an older
-  `install.py` would choke on the field.
-- **Unpacking a standalone zip into `./<project>-wheels/`**: the maintainer chose `./wheels`, as everywhere else.
+Rejected: a `needed`/`target` field in `wheels.yaml` — the file already names its project, and an older
+`install.py` would choke on it; unpacking a standalone zip into `./<project>-wheels/` — the maintainer chose
+`./wheels`, as everywhere else.
 
 ## Consequences
 
@@ -40,14 +39,6 @@ aisland wheels build app --include-project --zip
 # … app's own wheel (--include-project), installed in place of its folder:
 # … Zip: app/wheels/app-wheels.zip (…) — install it from any folder with: python app-wheels.zip
 mkdir /tmp/anywhere && cd /tmp/anywhere && python ~/Downloads/app-wheels.zip --dry-run   # the other machine
-```
-
-```python
-from aisland import wheels
-from aisland.workspace.projects import get_workspace_root
-
-report = wheels.vendor_wheels(get_workspace_root(), "app", include_project=True, make_zip=True)
-report.project_wheel, report.zip_standalone
 ```
 
 ## What you may change

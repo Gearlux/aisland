@@ -1,27 +1,27 @@
-# A command that prints an `Error:` line exits 1 (2026-10-27)
+# A command that prints an `Error:` line exits 1
 
 [failures]
 
 ## Context
 
-About forty places printed `Error: …` (or `  - Error: …`) with `click.echo` and returned, so the command ended with
-exit 0: `aisland jenkins scaffold no-such-project`, `aisland setup` after a project failed to install, `aisland check`
-without a `.venv`, a service whose port was taken. A script, CI or the MCP server's `aisland` call saw success. Some
-of those failures must not end the command — setup installs every project, `services start` starts the others — so
-raising everywhere would have changed what the commands do.
+A command that prints `Error: …` with `click.echo` and returns ends with exit 0: about forty places did so
+(`aisland setup` after a project failed to install, a service whose port was taken), and a script, CI or the MCP
+server's `aisland` call saw success. Some of those failures must not end the command — setup installs every project,
+`services start` starts the others — so raising everywhere would change what the commands do.
 
 ## Decision
 
-Two kinds. A failure that ends the command raises `click.ClickException`: one `Error:` line on stderr, exit 1. A
+Two kinds. A failure that ends the command raises (an `AislandError`: record 0062): one `Error:` line on stderr,
+exit 1. A
 failure the command goes on past calls `aisland.failures.report(line)`: the line goes to stderr, the command carries
 on, and the top-level group's `invoke` turns a run that reported any into exit 1 — also over the command's own
-`SystemExit(0)`; a non-zero code of its own is kept. The count is reset as each command starts.
+`SystemExit(0)`; a non-zero code of its own is kept. The count is per command (a context variable, so MCP calls served
+at once never count each other's).
 
 ## Consequences
 
-- Those lines move from stdout to stderr.
+- Error lines go to stderr, never stdout.
 - `aisland check` with a gate tool missing fails that gate (`isort is not installed in …`) instead of a traceback.
-- `aisland supervisor down` that cannot stop the supervisor raises.
 
 ## Example
 

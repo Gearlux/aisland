@@ -1,13 +1,12 @@
-# Every workspace gets aisland's agent commands and rules (2026-10-20)
+# Every workspace gets aisland's agent commands and rules
 
 ## Context
 
-The workspace commands (`/commit-all`, `/commit-session`, `/list-actions`, `/pull-all`, `/push-all`, `/ship`) and the
-rules agents follow lived in ONE workspace's root: its `.agents/workflows/` and its `AGENTS.md`. The commands already
-depended only on aisland (`git pull-all`, the mirror sync, the install order), and most of the rules — evidence
-before claims, agree the scope first, commit only on request, sessions coordinate before they edit — had nothing to
-do with that workspace's projects. Another aisland workspace started with neither, so its agents behaved
-differently, and every improvement had to be copied by hand.
+Workspace commands (`/commit-all`, `/pull-all`, `/push-all`, `/ship`, …) and the rules agents follow, kept in one
+workspace's root, depend only on aisland (`git pull-all`, the mirror sync, the install order), and most of the rules —
+evidence before claims, agree the scope first, commit only on request — have nothing to do with that workspace's
+projects. Another aisland workspace starts with neither, its agents behave differently, and every improvement is
+copied by hand.
 
 ## Decision
 
@@ -16,16 +15,17 @@ from `aisland setup` and `aisland workspace init`):
 
 - **What:** `commands/*.md` → `.agents/workflows/` (`.claude/commands` links there), `scripts/*.py` →
   `.agents/scripts/`, `AGENTS.md` → `.agents/aisland/AGENTS.md`. Only what holds in any workspace; a test refuses
-  any project, private or domain name.
-- **How the rules reach an agent:** the workspace's own `AGENTS.md` starts with `@.agents/aisland/AGENTS.md` — Claude
-  Code and Gemini CLI follow `@` imports, relative to the importing file — and keeps only its own rules below.
+  any project, private or domain name. A workspace may combine other sets with it (record 0075).
+- **How the rules reach an agent:** the workspace's own `AGENTS.md` starts with an import line (`@.agents/rules.md`,
+  which imports each set's rules: record 0075) — Claude Code and Gemini CLI follow `@` imports — and keeps only its
+  own rules below.
   Rejected: aisland writing the rules into a marked block of the workspace's `AGENTS.md`. Every agent would read it,
   including ones without imports, but the file would be half aisland's: an edit inside the block lost on the next
   setup, and no way to make the rules a link into a checkout.
 - **Link or copy:** from a checkout each file is a relative link into the package, so an edit made where an agent
   reads it is an edit of aisland's file, reviewed and committed in aisland. From a wheel a link would point into
   `site-packages`, which a reinstall replaces, so each file is a copy.
-- **A copy someone edited is kept** (chosen 2026-10-20): `installed.json` records each copy's fingerprint; a
+- **A copy someone edited is kept** (user choice): `.agents/installed.json` records each copy's fingerprint; a
   copy still equal to it (or to aisland's file) is replaced, anything else is reported and left. Rejected:
   overwriting with a report — it destroys the edit it reports.
 - **Never the workspace's own files:** a command aisland does not ship is not touched; each installed file is
@@ -37,7 +37,7 @@ from `aisland setup` and `aisland workspace init`):
 - A rule or command changes in one place for every workspace; a workspace on a wheel takes it with the next aisland
   release and `aisland setup`.
 - An agent that reads `AGENTS.md` without following imports sees the import line, not the rules.
-- Claude Code reads `.claude/commands/` of the folder a session starts in only (measured 2026-10-20: started in a
+- Claude Code reads `.claude/commands/` of the folder a session starts in only (measured: started in a
   project folder it listed none of the six), so every project folder gets the same link, kept out of git through its
   repository's `.git/info/exclude` — a line in each project's tracked `.gitignore` would change every project.
 - A command dropped from aisland disappears on the next setup: its link is removed, an unedited copy deleted, an
@@ -47,13 +47,11 @@ from `aisland setup` and `aisland workspace init`):
 
 ```python
 from pathlib import Path
-from aisland import harness
+from aisland.setup import harness
 
 harness.install_harness(Path("~/work/acme").expanduser(), link=False)
 # []  — or, after someone edited a copy:
 # ["kept your edited .agents/workflows/ship.md — delete it to take aisland's"]
-[name for _source, name in harness.shipped_files()]
-# ['.agents/workflows/commit-all.md', ..., '.agents/scripts/stage_hunks.py', '.agents/aisland/AGENTS.md']
 ```
 
 ## What you may change

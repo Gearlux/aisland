@@ -1,4 +1,4 @@
-# `aisland wheels prune`: old wheel versions leave the history; `reset` follows on every other clone (2026-10-27)
+# `aisland wheels prune`: old wheel versions leave the history; `reset` follows on every other clone
 
 ## Context
 
@@ -29,7 +29,27 @@ to be fixable afterwards.
   reveal them.
 - **The root:** the gitlink it records is replaced by the rewritten id of the same commit, in a commit of that path
   alone (built in a scratch index, so the root's staged changes stay staged). The root never records a newer commit
-  of the project than before — an untracked project stays unrecorded.
+  of the project than before — an untracked project stays unrecorded. A gitlink the user staged for the project
+  stays staged.
+- **What only a reflog reaches is backed up too.** The shrink expires the reflogs and runs `gc --prune=now`, and a
+  bundle carries refs only, so a commit only a reflog reaches (one a `reset --hard` left behind) would go with no copy.
+  Before bundling, the newest of each such chain gets a ref `refs/wheels-prune/reflog/<commit>`; the bundle carries
+  them and the printed restore brings them back.
+- **Another remote's refs** (`refs/remotes/mirror/*`) stay on the old history, so gc cannot shrink the clone and the
+  mirror sync takes the mirror for ahead: `--apply` refuses while they reach a version that goes, naming the command
+  that drops them, and the mirror sync sends the rewritten history (record 0024).
+- **`aisland wheels reset <project>` runs on a clone in any state** (user ruling, after a first reset on another
+  machine failed twice where one command was expected):
+  - git-filter-repo runs as `python -m aisland.wheels.filter_repo`, which replaces its config reader by one over
+    `git config --list --null`: the released reader parses `key=value` lines and died on multi-line aliases. The
+    user's config is never rewritten; a test pins that git-filter-repo still has the reader it replaces.
+  - Changes no commit holds become a `git stash create` commit in `refs/wheels-prune/set-aside`, rewritten with the
+    other refs and applied with `--index` on the new HEAD. Not `git stash push`: filter-repo moves `refs/stash`
+    without its reflog. A failure keeps the ref and prints the command that puts the changes back.
+  - The root's pointer moves as under prune, through every prune's map composed, also when the clone has nothing
+    left to strip.
+  Measured on a copy of a real clone (old history, multi-line aliases, an edit, a root recording the old commit,
+  `ignore = all`): one `reset` in 8 s, the edit back, the root re-recorded, the aliases untouched.
 
 ## Consequences
 
@@ -39,50 +59,6 @@ to be fixable afterwards.
   `commit-map` lists, naming `aisland wheels reset <project>`; a plain `git pull` is not guarded.
 - The host frees the stripped versions only when its own garbage collection runs.
 - A clone's local tag on a commit the prune rewrote moves with it and holds origin's files for that commit.
-
-## The backup keeps what only a reflog reaches (2026-11-07)
-
-The shrink expires every reflog but the stash's and then runs `gc --prune=now`, while the backup bundled refs only:
-a commit only a reflog reached (one a `reset --hard` left behind, an amended one) was dropped with no copy. Before
-bundling, each such commit (the newest of each chain, `rev-list --reflog --not --all`) gets a ref
-`refs/wheels-prune/reflog/<commit>`; the bundle carries them, the refs are deleted before the rewrite, and the printed
-restore brings them back as those refs (`tests/test_wheels_prune.py::test_a_commit_only_a_reflog_reaches_is_kept_in_the_backup`).
-
-## Reset runs on a clone in any state (2026-10-29)
-
-The first reset on another machine failed twice where a person expected one command to do it: git-filter-repo
-2.47.0 (the newest release) reads `git config --list` as `key=value` lines and died with `ValueError: dictionary
-update sequence element #25 has length 1` on aisland's own multi-line aliases of before that day, and a clone with
-an edit was refused. Afterwards the root still recorded the old commit (`32da69a`), which `git submodule update`
-would fetch back. The maintainer ruled that `aisland wheels reset <project>` must work whatever the clone's state,
-tracked or untracked.
-
-- **The config:** git-filter-repo runs as `python -m aisland.wheels.filter_repo`, which replaces its one config reader by
-  one over `git config --list --null` (a value may hold newlines, a key may have none) and calls its own `main`.
-  The user's config is never rewritten. A test pins that git-filter-repo still has the reader it replaces.
-- **Changes no commit holds:** a `git stash create` commit in `refs/wheels-prune/set-aside`, rewritten with the
-  other refs, applied with `--index` on the new HEAD and the ref removed. Not `git stash push`: filter-repo moves
-  `refs/stash` without its reflog, so the pop left an entry naming the old history. A failure keeps the ref and
-  prints the command that puts the changes back.
-- **The root:** what prune does (the gitlink to the rewritten twin of the commit it records, committed alone),
-  through every prune's map composed; also when the clone itself has nothing left to strip.
-
-Measured on a copy of a real clone before its reset (old history, six multi-line alias lines, an edit, a root
-recording the old commit, `ignore = all`): one `reset` in 8 s — `dev/main 268e226 → de5f0b2`, the edit back, the
-root at `de9223d`, the aliases untouched.
-
-```bash
-aisland wheels reset app              # any clone, any state: rewritten, edits put back, root re-recorded
-```
-
-## Another remote's refs (2026-11-08)
-
-The rewrite moved this clone's branches, tags, `refs/remotes/origin/*` and the stash, and left another remote's
-(`refs/remotes/mirror/*`) on the old history: gc could not shrink the clone and the mirror sync took the mirror for
-ahead. `--apply` now refuses while another remote's refs reach a version that goes, naming the command that drops
-them, and the mirror sync sends the rewritten history
-([0079](0079-toml-is-written-by-tomlkit-and-the-release-reviews-setup-fixes.md)). A gitlink the user staged for the
-project in the root stays staged when the root's pointer moves.
 
 ## Example
 

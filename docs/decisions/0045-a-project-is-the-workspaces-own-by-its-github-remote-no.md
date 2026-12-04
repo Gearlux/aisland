@@ -1,15 +1,14 @@
 # A project is the workspace's own by its GitHub remote: no organisation is written into aisland
 
-*2026-10-26* [github-owner]
+[github-owner]
 
 ## Context
 
-Three questions asked "is this one of ours?" by looking for `github.com/Gearlux/` in a URL: which projects CI
-installs from GitHub (`discover_gearlux_projects` matched `.gitmodules` against the organisation), whether a PyPI
-release is the project's own (`released_on_pypi`, `_pypi_provenance`, `wheels.published.pypi_state`) and which owner the CI's
-GitHub App token is for. A workspace of another owner got CI files without the install lines its unreleased
-dependencies need, a `pypi` source refused as "owned by a different project", and wheels shipped for packages PyPI
-already serves. aisland was about to be released for such workspaces.
+Three questions ask "is this one of ours?": which projects CI installs from GitHub, whether a PyPI release is the
+project's own (`released_on_pypi`, `_pypi_provenance`, `wheels.published.pypi_state`), and which owner the CI's GitHub
+App token is for. Answered by matching one organisation written into aisland, a workspace of another owner got CI
+files without the install lines its unreleased dependencies need, a `pypi` source refused as "owned by a different
+project", and wheels shipped for packages PyPI already serves.
 
 ## Decision
 
@@ -22,10 +21,10 @@ matches no release. The token step names the private dependencies' owner and its
 
 ## Consequences
 
-- For a workspace whose projects are all one owner's (the workspace aisland is developed in), every generated CI file is byte-identical: the 78
-  files of `aisland jenkins scaffold --force` compared before and after.
-- A submodule of another GitHub owner is now internal; before, only the one organisation's were.
-- A detached project is internal only when its remote is on GitHub (before, every detached project was).
+- For a workspace whose projects are all one owner's, every generated CI file is byte-identical to the one-organisation
+  rule's (78 files of `aisland jenkins scaffold --force` compared).
+- A submodule of any GitHub owner is internal, not one organisation's only.
+- A detached project is internal only when its remote is on GitHub.
 
 ## Example
 

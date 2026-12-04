@@ -1,10 +1,10 @@
-# An extra a project marks is installed only when named (2026-10-23)
+# An extra a project marks is installed only when named
 
-*2026-10-23* [frameworks]
+[frameworks]
 
 ## Context
 
-`aisland setup` offered every extra and took them all on a blank answer, `-y` or `--all`. One project's extra pinned
+`aisland setup` offers every extra and takes them all on a blank answer, `-y` or `--all`. One project's extra pinned
 two dependencies to their remote branch by URL — meant for a machine with no checkout of them — and a blank answer
 installed it in a workspace that had both checked out: uv replaced the local checkouts with the remote branch.
 

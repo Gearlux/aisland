@@ -1,4 +1,4 @@
-# A project not on GitHub gets wheels that say nothing of GitHub (2026-11-03)
+# A project not on GitHub gets wheels that say nothing of GitHub
 
 ## Context
 

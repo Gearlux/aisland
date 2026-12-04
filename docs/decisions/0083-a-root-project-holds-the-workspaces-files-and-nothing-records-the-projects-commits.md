@@ -1,16 +1,15 @@
 # A root project holds the workspace's files, and nothing records the projects' commits
 
-*2026-11-21* [root-project] (follows "A root's two choices: a local repository, projects it does not record")
+[root-project] (follows record 0036)
 
 ## Context
 
-A workspace's shared files — `workspace.toml`, the rules agents read, the backlog — had one home: the root repository.
-The root is also a superproject, so it records which commit of each project goes with which. Once aisland cloned the
-projects from `workspace.toml` and kept each untracked one on its branch, that record stopped meaning anything, and
-it kept costing commits. Measured on the workspace aisland is developed in: 738 of the root's 1258 commits (59 %) only
-synced submodule pointers, 81 of the 136 made since 2026-10-21. Its pointers were stale anyway: with `track = false`
-the root recorded commits 74, 60, 59 and 50 commits behind the branches of the four most active projects. A `--local`
-root records nothing anyone sees, but then the shared files have no shared home.
+A workspace's shared files — `workspace.toml`, the rules agents read, the backlog — live in a root repository that is
+also a superproject, recording which commit of each project goes with which. When aisland clones the projects from
+`workspace.toml` and keeps each untracked one on its branch, that record means nothing, and it costs commits.
+Measured in a large workspace: 738 of the root's 1258 commits (59 %) only synced submodule pointers, and with `track =
+false` its pointers sat 50 to 74 commits behind the four most active projects. A `--local` root records nothing anyone
+sees, but then the shared files have no shared home.
 
 The maintainer asked for a root project: a repository checked out into a folder like every other project, from which
 `aisland setup` brings the rest, holding the workspace's instructions and `workspace.toml`, with no submodule pointer
@@ -22,8 +21,8 @@ to keep track of.
   the file's projects. `locations.root_project` finds it, standard library only: the folder `<root>/workspace.toml`
   names, else the one direct subfolder whose own file (a file, not a link) names that subfolder. `find_workspace`
   takes a root project's parent as the workspace, and a folder holding one as a workspace.
-- **No root repository, no `.gitmodules`.** Every project, the root project included, is a plain clone holding its
-  own repository. `root_project.rooted` is the test every step asks.
+- **No root repository recording projects, no `.gitmodules`.** Every project, the root project included, is a plain
+  clone holding its own repository. `locations.rooted` is the test every step asks.
 - **`workspace.toml` is the root project's, linked into the folder** (`root_project.link`, setup's first step after
   the venv, before the harness reads `[harness] sets`). Every write follows the link (`atomic.write_text`), so the
   change lands in the root project to be committed there. A file of the folder's own, or a link elsewhere, is refused.
@@ -63,8 +62,8 @@ relative, and a session started inside the root project would read the rules twi
 
 - A workspace with a root project writes no root commit: `git pull-all` and `git push-all` treat the root project as
   one more clone, and the agent commands skip every root step.
-- The folder is no git repository: a tool that needs one at the workspace's root (an editor's worktree feature) finds
-  none.
+- The folder holds no repository of its own unless one that records nothing is made for git's aliases and an
+  editor's worktrees (record 0084).
 - An off project's clone stays on disk; deleting it is the person's call.
 - A row removed on another machine leaves this machine's clone as it is, out of the installs.
 

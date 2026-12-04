@@ -1,15 +1,15 @@
-# `--bundle`: one wheel, one name (2026-10-23)
+# `--bundle`: one wheel, one name
 
 ## Context
 
 The wheels folder installs through `install.py` or the zip, both run with `python`. The maintainer asked for the
-wheels packaged into ONE wheel, to install with plain `pip install <file>.whl`, and accepted what that costs
-(option 1 of the choice put to them): pip knows the bundle's name only.
+wheels packaged into ONE wheel, to install with plain `pip install <file>.whl`, and accepted what that costs: pip
+knows the bundle's name only (a standing user ruling).
 
 ## Decision
 
 - **One distribution, `<project>-bundle`.** A wheel carries exactly one `.dist-info`; pip refuses more
-  (`multiple .dist-info directories found`, `pip/_internal/utils/wheel.py`), and a wheel inside a wheel is
+  (`multiple .dist-info directories found`), and a wheel inside a wheel is
   not installed. So the bundle merges the files: each wheel's members as they are, its `.data` folder renamed
   to the bundle's, the entry points merged, the top-level names joined, the licence files kept under
   `licenses/<distribution>/`. Nothing else of a dist-info comes over.
@@ -33,11 +33,9 @@ wheels packaged into ONE wheel, to install with plain `pip install <file>.whl`, 
 - **Reproducible**: members in name order, one fixed time — an unchanged workspace rebuilds the same file.
   METADATA's description carries the generator header and each project's commit.
 
-Rejected:
-- **Several `.dist-info` folders in one wheel**: pip refuses it.
-- **The bundle under the project's own name**: it would clash with `--include-project`'s wheel in the same
-  folder, and pip would show a version that hides what is inside.
-- **Requirements from METADATA**: splitting `extra == "…"` out of an arbitrary marker is parsing a language.
+Rejected: the bundle under the project's own name — it would clash with `--include-project`'s wheel in the same
+folder, and pip would show a version that hides what is inside. (Several `.dist-info` folders and requirements from
+METADATA: above.)
 
 ## Consequences
 
@@ -52,14 +50,6 @@ Rejected:
 aisland wheels build planner --bundle
 # … Bundle: planner/wheels/bundle/planner_bundle-<version>-py3-none-any.whl (…) — … in one wheel …
 pip install planner_bundle-<version>-py3-none-any.whl   # the other machine
-```
-
-```python
-from aisland import wheels
-from aisland.workspace.projects import get_workspace_root
-
-report = wheels.vendor_wheels(get_workspace_root(), "planner", bundle=True)
-report.bundle.wheel, report.bundle.projects, report.bundle_import_failures
 ```
 
 ## What you may change

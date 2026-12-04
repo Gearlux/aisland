@@ -1,23 +1,18 @@
 # `pull-all` settles a submodule pointer only to a commit holding both sides
 
-*2026-10-06*
-
 ## Context
 
-The root records one commit per submodule, and several machines and sessions commit in the same
-submodules and record them. `git pull` cannot bring that together. It moves each submodule only to
-the commit the root records, so a commit pushed to a submodule that nobody recorded is never
-pulled. And when both sides of a root merge recorded a new commit of the same submodule, the merge
-stops on `CONFLICT (submodule)` even when the submodule merges cleanly; git prints the
-submodule's merge commit as "a possible merge resolution" and leaves it to a person. The earlier
-one-line alias pulled each submodule and then the root, so it walked into that conflict and,
-re-run, stopped at once on `Pulling is not possible because you have unmerged files`.
+The root records one commit per submodule, and several machines and sessions commit in the same submodules and
+record them. `git pull` cannot bring that together: it moves each submodule only to the commit the root records, so a
+commit nobody recorded is never pulled; and when both sides of a root merge recorded a new commit of one submodule,
+the merge stops on `CONFLICT (submodule)` even when the submodule merges cleanly — git prints the submodule's merge
+commit as "a possible merge resolution" and leaves it to a person, and a re-run stops at once on unmerged files.
 
 ## Decision
 
-`git pull-all` is a script, `git_pull_all.sh`, that the alias runs from the workspace root
-wherever it is typed. It fetches everything first (in parallel, before anything merges), merges
-each submodule on the root's branch, then the root, then records pointers. Three rules:
+`git pull-all` is a script, `aisland/git/git_pull_all.sh`, run from the workspace root wherever it is typed. It
+fetches everything first (in parallel), merges each submodule on the root's branch, then the root, then records
+pointers. Three rules:
 
 - **A pointer conflict is settled to the submodule's checked-out commit only when that commit
   contains both sides** (`merge-base --is-ancestor` with stage 2 and stage 3). That is exactly the
@@ -33,15 +28,14 @@ each submodule on the root's branch, then the root, then records pointers. Three
 `--autostash` sets aside only the files the merge needs and puts them back. A put-back that clashes
 renames the kept stash entry (`… (applied with conflicts)`), so no later run applies it twice.
 
-Merges are `git fetch` + `git merge`, never `git pull`: a `pull` honours each machine's
-`pull.rebase`/`pull.ff` (unset, a diverged pull refuses with "Need to specify how to reconcile
-divergent branches"), and under `submodule.recurse` it checks the recorded pointers out into the
-submodules. Measured: a submodule on `dev/main` with a local commit went to
-`branch='' 05b1514 wfA`, detached at the recorded commit, its local commit on no branch.
+Merges are `git fetch` + `git merge`, never `git pull`: a `pull` honours each machine's `pull.rebase`/`pull.ff`
+(unset, a diverged pull refuses), and under `submodule.recurse` it checks the recorded pointers out into the
+submodules — measured: a submodule on `dev/main` with a local commit went detached at the recorded commit, its local
+commit on no branch.
 
-Rejected: resolving pointer conflicts to "ours" or "theirs". Either can drop the other machine's
-submodule commits from the record. Also rejected: a Python `aisland` command. The alias must work
-before the `.venv` exists, and from a submodule's shell, where `aisland` is not on `PATH`.
+Rejected: settling pointer conflicts to "ours" or "theirs" — either can drop the other machine's commits from the
+record. Rejected: a Python `aisland` command — the alias must work before the `.venv` exists and from a submodule's
+shell, where `aisland` is not on `PATH`.
 
 ## Consequences
 
@@ -50,8 +44,8 @@ before the `.venv` exists, and from a submodule's shell, where `aisland` is not 
 - `pull-all` makes commits: the root's merge and one pointer-record commit. The root is then ahead
   of origin until pushed, and `push-all` pushes the submodules before the root, so the root on origin
   never records a submodule commit origin does not have.
-- The script runs under macOS's `/bin/bash` 3.2: no `wait -n`, associative arrays or `mapfile`. The
-  tests run it there.
+- The script runs under macOS's `/bin/bash` 3.2 (no `wait -n`, associative arrays or `mapfile`); the tests run it
+  there.
 
 ## Example
 

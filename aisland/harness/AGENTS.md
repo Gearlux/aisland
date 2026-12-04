@@ -15,8 +15,8 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
   way, or edits your output by hand, learn the pattern and write it down where the next session will read it: a
   workspace-wide behaviour → the workspace `AGENTS.md`; a project invariant → that project's `AGENTS.md`; design
   rationale → its `docs/architecture.md`. Write the rule, one line of why, and its pin (the test or code that enforces
-  it) — never the story of the correction or how often it was asked; a date only identifies a user ruling that must
-  not be re-litigated. Apply recorded corrections to every similar later task.
+  it) — never the story of the correction, how often it was asked or the day it was asked. Apply recorded corrections
+  to every similar later task.
 - **Preserve User Intent:** think twice before overwriting or reverting a change the user made by hand. A
   user-provided value (an import path, a configuration key) that differs from your earlier suggestion is an
   intentional correction: prioritize it in everything that follows.
@@ -164,10 +164,14 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
   pre-release already when no final release exists). An unreleased project documents
   `pip install git+<its repository URL>@main`. Never both.
 - **Architecture Decisions Are Documented (`docs/architecture.md`):** each project records its architectural
-  decisions as short records — Context → Decision → Consequences → Example → What you may change (dated); the Example,
-  a small code snippet, is mandatory. The trigger is "why does this mechanism exist?". User-modifiable extension
-  points go in the user docs with examples; the rationale goes in `architecture.md`, cross-linked. `AGENTS.md` is the
-  agent rulebook; they link, never duplicate. Backfill lazily, whenever a "why" is answered.
+  decisions as short records — Context → Decision → Consequences → Example → What you may change; the Example,
+  a small code snippet, is mandatory. A record states the decision as it stands and carries no date: not in its
+  heading, not on a ruling, not on a measurement (a measurement is past tense, with its inputs). A changed mechanism
+  rewrites its record to the present state; it never appends an amendment, and a replaced record shrinks to one line
+  naming the record that replaced it, its number kept. The trigger is "why does this mechanism exist?".
+  User-modifiable extension points go in the user docs with examples; the rationale goes in `architecture.md`,
+  cross-linked. `AGENTS.md` is the agent rulebook; they link, never duplicate. Backfill lazily, whenever a "why" is
+  answered.
 - **A Project's `AGENTS.md` Has Six Sections, In This Order:** it is what an agent reads before it changes the
   project, so it says how the project is built and what must stay true — nothing else.
     1. **What it is** — at most five lines: purpose, package, entry points, what it depends on.
@@ -177,7 +181,7 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
     4. **Rules** — grouped under topic headings. A rule is the invariant, at most one line of why, and its pin (the
        test or code that holds it). A general rule covers its cases: one rule for a family of classes, never one
        per class — its pin is then the test file, each case's detail its record.
-    5. **Standing user rulings** — decisions not to re-litigate; the only place a date appears.
+    5. **Standing user rulings** — decisions not to re-litigate, undated like every rule.
     6. **Working on it** — the commands, gates and data this project needs beyond the workspace's.
   A section with nothing to say is left out; none is added. A workspace's `AGENTS.md` has the same shape one level
   up: what the workspace is, the index of its projects (one line each), the decisions and rules that span projects.
@@ -185,7 +189,7 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
   quoted request, no story of a fix, no "since", "now" or "no longer". A feature list belongs in the README, a
   measurement or reason in a `docs/architecture.md` record, a change in the CHANGELOG, open work in `TASKS.md`. A
   heading names a topic of the code, never a request or its date. A change that adds a rule edits the section the
-  rule belongs to — it never appends a dated paragraph — and a change that removes a mechanism removes its rules.
+  rule belongs to — it never appends a paragraph of its own or a date — and a change that removes a mechanism removes its rules.
 - **Every Name An `AGENTS.md` Cites Exists:** a path, module, class, command, test or doc section it names is in
   the checkout; a change that renames or removes one fixes the citation in the same commit. A rule whose pin is gone
   is checked against the code: still true, it gets its new pin; no longer true, it is deleted. Each project's

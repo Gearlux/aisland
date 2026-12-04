@@ -1,13 +1,10 @@
 # A `package.json` with a `test` script is a Node test run CI runs
 
-*2026-10-31*
-
 ## Context
 
-Three projects of the workspace this was built in hold a Node package with tests — two web front ends (`vitest run`,
-474 and 14 tests) and an editor extension (`node --test`, 15) — and no CI ran any of them: every template ran pytest
-only. The extension's tests include one against the project's own Python helper, so its stage needs the project
-installed as well as Node.
+A project may hold a Node package with tests — a web front end (`vitest run`), an editor extension (`node --test`) —
+and a CI that runs pytest only runs none of them (three projects' were unrun). An extension's tests may call the
+project's own Python helper, so the stage needs the project installed as well as Node.
 
 ## Decision
 
@@ -22,8 +19,16 @@ installed as well as Node.
   checkout every night — and a folder without `node_modules` stops the stage naming the command.
 - GitHub gets a `node-tests` job beside `unit-tests` (`needs: [quality-gates]`): the project installed as the
   examples job installs it, then `actions/setup-node@v7` (node24) with Node.js 24, the current LTS.
-- The local stage's limit is 10 minutes (`STAGE_LIMITS`), set before any nightly run: the three folders' installs and
-  tests took under a minute each on this machine. Raise it there when a nightly run says so.
+- The local stage's limit is 10 minutes (`STAGE_LIMITS`, record 0013): the three folders' installs and tests took
+  under a minute each when measured. Raise it there when a nightly run says so.
+
+Rejected: a `[tool.aisland] node-tests = [...]` list — a second place saying what `package.json` already says, and a
+folder added later would be untested until someone remembered the list.
+
+## Consequences
+
+- A project without such a `package.json` gets byte-identical files.
+- A local Node stage fails, naming `npm ci`, until the developer has installed the folder's packages.
 
 ## Example
 
@@ -34,8 +39,10 @@ Jenkinsfile.local: stage('Node Tests') { limited('Node Tests', 10) { dir('fronte
 ci.yml:            node-tests: ... - name: Node Tests (frontend)
 ```
 
-Rejected: a `[tool.aisland] node-tests = [...]` list. It would be a second place saying what `package.json` already
-says, and a folder added later would be untested until someone remembered the list.
+## What you may change
+
+- The stage's place, its limit, the Node version, with `tests/test_jenkins_scaffold.py`.
+- Never: a node-tests setting beside `package.json`, or an install step in `Jenkinsfile.local`.
 
 ---
 

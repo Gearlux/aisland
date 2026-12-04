@@ -1,12 +1,12 @@
 # Which projects a machine has: the `active` key marks a project optional, its value the default
 
-*2026-10-23* [activation]
+[activation]
 
 ## Context
 
-A project was optional when it shipped a `uv.toml` or `.gitmodules` said `active = false`; this machine's answer was
-git's own `submodule.<name>.active`, which `git submodule deinit` erases (so setup wrote it back after every deinit),
-and `--activate`/`--deactivate` were setup flags. `workspace init --from` cloned every project, the private ones too.
+Some projects only some machines have (a private one, a heavy one). Keeping a machine's answer in git's own
+`submodule.<name>.active` fails: `git submodule deinit` erases it, so it had to be written back after every deinit;
+and an `init --from` that clones every project clones the private ones too.
 
 ## Decision
 
@@ -15,7 +15,7 @@ clones only the projects without the key; `aisland setup` asks about each option
 `aisland.active.<project>.active`, then checks out (adding a project the workspace does not have yet from its url and
 branch) or empties each folder, and writes what git reads — `.gitmodules` `active = false` for a default-off project
 and `submodule.<name>.active` — from the effective value. `aisland workspace configure active set|unset
-[--machine-only]` is the one way to change it; the flags and the deinit write-back are gone.
+[--machine-only]` is the one way to change it: no setup flag changes it, and a deinit writes nothing back.
 
 ## Consequences
 

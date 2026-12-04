@@ -1,14 +1,15 @@
-# The MCP service tools take any service of the workspace (2026-10-29)
+# The MCP service tools take any service of the workspace
 
 ## Context
 
-The schema of `service_start|stop|restart` was `Literal["jenkins", "mlflow"]`: MLflow had become a project's service,
-and Docker, SwiftBar and every other project's service could not be reached. A schema becomes public with the release.
+A tool schema that lists service names (`Literal["jenkins", "mlflow"]`) goes stale as services move into projects
+(record 0044): Docker, SwiftBar and every project's service were unreachable, and a schema becomes public with a
+release.
 
 ## Decision
 
-`name` is a string; the tool checks it when it runs against the workspace's services (chosen 2026-10-29,
-replacing jenkins and mlflow only) and passes `--background` only where the service takes it.
+`name` is a string; the tool checks it when it runs against the workspace's services (user choice, over
+a fixed list of names) and passes `--background` only where the service takes it.
 
 ## Consequences
 

@@ -1,12 +1,12 @@
-# The workspace's name can be written in `workspace.toml` (2026-10-23)
+# The workspace's name can be written in `workspace.toml`
 
-*2026-10-23* [workspace-file]
+[workspace-file]
 
 ## Context
 
-The name — the editor file, the Jenkins jobs, the how-to's `--prompt` — was the origin's repository name, else the
-folder's. A workspace in a folder called `workspace`, with no origin, was named `workspace` with no way to change it,
-and the how-to used the folder's name even where the origin gave another.
+The name — of the editor file, the Jenkins jobs, the how-to's `--prompt` — follows the origin's repository name, else
+the folder's. A workspace in a folder called `workspace` with no origin would be named `workspace` with no way to
+change it.
 
 ## Decision
 
@@ -18,7 +18,6 @@ the same table.
 ## Consequences
 
 - Setting a name renames the editor file at the next setup (the old one stays until removed) and the Jenkins jobs.
-- A workspace without a name is named as before.
 
 ## Example
 

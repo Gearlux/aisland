@@ -1,13 +1,11 @@
-# Every MCP server is started with the workspace's environment (2026-10-21)
+# Every MCP server is started with the workspace's environment
 
 ## Context
 
 A client (Claude Code, the desktop app, the Gemini CLI) starts each server in `.mcp.json` /
-`.gemini/settings.json` as a subprocess with the client's OWN environment. The workspace's
-`.env` reaches a terminal only through `source project.bashrc`, so a server never saw it:
-measured on this machine, the desktop app's app-mcp ran with `DATA_ROOT`, `MODEL_ROOT` and
-`RUN_DIR` unset, and a download that names no folder — which goes under those roots — landed
-wherever the server had started.
+`.gemini/settings.json` as a subprocess with the client's OWN environment. The workspace's `.env` reaches a terminal
+only through `source project.bashrc`, so a server never sees it: measured, a desktop app's server ran with
+`DATA_ROOT` and `MODEL_ROOT` unset, and a download that names no folder landed wherever the server had started.
 
 ## Decision
 
@@ -18,9 +16,8 @@ wherever the server had started.
 ```
 
 bash sources the same shell init a terminal does (venv, `PROJECT_ROOT`, `.env`, `PATH`) with its
-stdout discarded, then `exec`s the server, which inherits all of it. Without a root
-`project.bashrc` (a workspace before its first setup) or without bash on PATH, the plain command,
-as before. Discovery and the missing-console-script warning still read the plain map.
+stdout discarded, then `exec`s the server, which inherits all of it. Without a root `project.bashrc` (a workspace
+before its first setup) or without bash on PATH, the plain command is written.
 
 ## Consequences
 
@@ -30,13 +27,13 @@ as before. Discovery and the missing-console-script warning still read the plain
 - Nothing the init prints can corrupt the stdio protocol stream; its stderr still reaches the
   client's log.
 - A change to `.env` reaches a server when the client restarts it; `user.bashrc` runs too.
-- Starting costs one bash and the init, about 0.05 s here.
+- Starting costs one bash and the init, about 0.05 s.
 
 ## Example
 
 ```python
 from pathlib import Path
-from aisland import mcp_config
+from aisland.setup import mcp_config
 
 root = Path("~/acme").expanduser()
 mcp_config._with_workspace_env(root, {"app": {"command": f"{root}/.venv/bin/app-mcp"}})

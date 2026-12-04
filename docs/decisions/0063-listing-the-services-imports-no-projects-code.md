@@ -1,4 +1,4 @@
-# Listing the services imports no project's code (2026-10-29)
+# Listing the services imports no project's code
 
 ## Context
 

@@ -1,4 +1,4 @@
-# `--force` builds a dirty project from its working tree, and says so (2026-10-20)
+# `--force` builds a dirty project from its working tree, and says so
 
 ## Context
 
@@ -10,7 +10,7 @@ wanted exactly that work on the other machine.
 
 ## Decision
 
-`aisland wheels build … --force` (chosen 2026-10-20) builds such a project from its files as they
+`aisland wheels build … --force` (user choice) builds such a project from its files as they
 are (`export_worktree`), not from its commit:
 
 - the files are the ones git tracks plus the untracked ones it does not ignore
@@ -35,17 +35,17 @@ mistake the refusal exists to prevent.
 
 - A forced wheel is not reproducible from any commit; the `+uncommitted` mark is the only record. Its
   timestamp is still the last commit's, so a rerun over unchanged files builds the same file.
-- Without `--force` nothing changes: the refusal names the files, and now also the flag.
+- Without `--force` nothing changes: the refusal names the files and the flag.
 
 ## Example
 
-```python
-from aisland import wheels
-from aisland.workspace.projects import get_workspace_root
-
-report = wheels.vendor_wheels(get_workspace_root(), "planner", scope="all", force=True)
-[(b.project, b.commit, b.uncommitted) for b in report.built if b.uncommitted]
-# [('planner-dependency', '1a2b3c4+uncommitted', [' M pkg/module.py', '?? pkg/new.py'])]
+```text
+$ aisland wheels build planner --all --force
+…
+Built with changes no commit holds (--force); no commit reproduces these wheels:
+  planner-dependency
+     M pkg/module.py
+    ?? pkg/new.py
 ```
 
 ## What you may change

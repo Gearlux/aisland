@@ -1,11 +1,11 @@
-# `.env` is read as the shell reads it, by one reader (2026-10-28)
+# `.env` is read as the shell reads it, by one reader
 
 ## Context
 
-A finding of the release review's second pass: two `.env` readers disagreed with each other and with the shell that
-sources the file (`project.bashrc`'s `set -a; source .env`). The services kept the quotes of `KEY="a b"`, Jenkins
-stripped them, neither expanded `$HOME`, read `export` or dropped a trailing comment, and the services' writer wrote a
-value with a space unquoted, which the shell then runs as a command.
+Two `.env` readers disagreed with each other and with the shell that sources the file (`project.bashrc`'s `set -a;
+source .env`): one kept the quotes of `KEY="a b"`, the other stripped them, neither expanded `$HOME`, read `export` or
+dropped a trailing comment, and a writer wrote a value with a space unquoted, which the shell then runs as a
+command.
 
 ## Decision
 
@@ -17,7 +17,7 @@ what bash would change, so both read a written value back verbatim.
 
 ## Consequences
 
-`KEY = value` in `.env` now sets nothing, as in the shell (it used to set `KEY`).
+`KEY = value` in `.env` sets nothing, as in the shell.
 
 ## Example
 

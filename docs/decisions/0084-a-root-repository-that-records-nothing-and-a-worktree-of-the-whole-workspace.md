@@ -1,11 +1,11 @@
 # A root repository that records nothing, and a worktree of the whole workspace
 
-*2026-11-27* [worktrees] (amends "A root project holds the workspace's files, and nothing records the projects'
-commits")
+[worktrees] (extends record 0083)
 
 ## Context
 
-A workspace with a root project had no repository at its root (decision 0083). Two things need one there:
+A workspace with a root project has no repository recording its projects (record 0083). Two things need a repository
+at its root:
 
 - **git's workspace aliases.** `git status-all` and `git pull-all` are aliases in a repository's local config, so in a
   folder that is no repository they are typed inside a clone, never at the root.
@@ -13,23 +13,15 @@ A workspace with a root project had no repository at its root (decision 0083). T
   repository there to offer one (Claude Code's desktop app: "In a project that's a Git repository, turn on
   Worktree"). A plain `git worktree` of the root would still hold no project's code.
 
-The maintainer made the root a repository with `aisland workspace init --untracked`, which built the layout 0083
-rejected: every clone added as an untracked submodule, a `.gitmodules` beside the root project. With a `.gitmodules`
-there, aisland took the folder for a workspace of submodules still to convert, and several of its steps changed at
-once. Measured on the workspace aisland is developed in, the night after:
+A root made a repository with `init --untracked` builds the layout record 0083 rejected — every clone an untracked
+submodule, a `.gitmodules` beside the root project — and aisland then takes the folder for a workspace of submodules
+still to convert. Measured the night after: setup installed aisland's harness set without the root project's and took
+away the links it places (`mypy.ini`, `.flake8`), so every project's nightly lint stage failed; and this machine's
+settings were read from the wrong `.git/config`, so `setup -y` would have switched off six optional projects.
 
-- setup installed aisland's harness set alone, without the root project's, and took away the eight links that set
-  places — `mypy.ini` and `.flake8` among them — so every project's nightly lint stage ran without its config and
-  failed;
-- this machine's settings were read from the root's `.git/config`, which held none of the 13 in the root project's,
-  so `setup -y` would have switched off the six optional projects this machine had on;
-- `status-all` and `pull-all` in submodule mode walked the 33 submodules and left out the root project, which is none.
-
-What a hook-made worktree may be was measured on the same machine: Claude Code's `WorktreeCreate` hook ran for
-`claude --worktree` and for the desktop app's Worktree option at that root, a repository with no commit; a desktop
-session then read the root's `.claude/settings.json` and a CLI session the worktree's. Its documentation requires a
-folder a hook makes to sit outside every repository. A checkout of every project of that workspace was 95 MB in 4,490
-files and took a second.
+Measured for a hook-made worktree: Claude Code's `WorktreeCreate` hook ran for `claude --worktree` and for the desktop
+app's Worktree option at such a root, a repository with no commit; its documentation requires a folder a hook makes to
+sit outside every repository. A checkout of every project of a large workspace was 95 MB and took a second.
 
 ## Decision
 
@@ -38,11 +30,11 @@ files and took a second.
   clones left plain. `--add`, `--from`, `--local` and `--rewrite` are refused there, naming where a project is added
   instead (a row of the root project's `workspace.toml`).
 - **One layout test**, `locations.rooted`: a root project and no `.gitmodules`, whether or not the folder is a
-  repository. Every step that asked 0083's question asks it, and this machine's settings stay in the root project's
+  repository. Every step asks it, and this machine's settings stay in the root project's
   `.git/config` in such a workspace (`machine_config.settings_repository`, `pytest_stats`). Without a `.gitmodules`,
   the git aliases at the root are the folder of clones' ones, which walk every clone, the root project's included.
 - **A root project beside a `.gitmodules` stays a workspace still to convert** (a machine half way through
-  `aisland workspace convert` must keep working). Setup's line now names both ways on: `convert`, or taking the
+  `aisland workspace convert` must keep working). Setup's line names both ways on: `convert`, or taking the
   `.gitmodules` away. `convert` finds nothing to do in a root repository that records nothing.
 - **A worktree of the whole workspace**, `aisland workspace worktree create|remove|list|env` (`setup/worktrees.py`).
   `create <name>` makes `<workspace>-worktrees/<name>/` beside the workspace — outside every repository — holding a
@@ -73,9 +65,8 @@ out what it edits as it goes); a separate venv per worktree (the installs of eve
   `aisland workspace worktree remove`, and `list` shows them.
 - A worktree's `PYTHONPATH` is the project folders, as the editor's `extraPaths`; a project whose package sits elsewhere
   (a `src/` layout) still imports the main checkout's, and so does a subpackage one project adds to another's package:
-  its editable install maps it to the main checkout. Measured in a worktree of the workspace aisland is developed in:
-  13 of 16 packages came from the worktree; the three that did not were the `datasets` family's subpackages. Rewriting
-  the editable installs' paths in a worktree `sitecustomize` brought all 16 into the worktree, and was left for later.
+  its editable install maps it to the main checkout (measured: 13 of 16 packages came from the worktree). Rewriting the
+  editable installs' paths in a worktree `sitecustomize` brought all 16 in; it is not built.
 
 ## Example
 

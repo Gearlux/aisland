@@ -1,4 +1,4 @@
-# `--no-check` builds the wheels and checks nothing, and says so (2026-10-20)
+# `--no-check` builds the wheels and checks nothing, and says so
 
 ## Context
 
@@ -9,7 +9,7 @@ checked (the same commits again, a zip for a machine where they will be tried an
 
 ## Decision
 
-`aisland wheels build … --no-check` (chosen 2026-10-20) skips both checks and nothing else:
+`aisland wheels build … --no-check` (user choice) skips both checks and nothing else:
 
 - the closure, the PyPI lookup (it still decides what is built), every refusal, the wheels, `wheels.yaml`,
   `install.py`, the README, `.gitignore` and `--zip` are those of a checked run — the generated files byte
@@ -31,13 +31,11 @@ and a build per published project), and a person who wants no check wants neithe
 
 ## Example
 
-```python
-from aisland import wheels
-from aisland.workspace.projects import get_workspace_root
-
-report = wheels.vendor_wheels(get_workspace_root(), "planner", scope="all", make_zip=True, check=False)
-report.checked, report.ok, report.imported
-# (False, True, [])
+```text
+$ aisland wheels build planner --no-check            # exit 0
+It takes 2 projects from PyPI, not compared (--no-check): corelib, datasets
+…
+Not checked (--no-check): planner was not installed in an empty venv, so nothing says these wheels import.
 ```
 
 ## What you may change

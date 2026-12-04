@@ -1,13 +1,12 @@
 # The test-run record can be turned off per workspace, project or machine
 
-*2026-10-27* [test-stats-switch]
+[test-stats-switch]
 
 ## Context
 
 The pytest plugin records every run of a workspace project, and that record is what `aisland tests report` judges the
-fast run by. Installed from PyPI it loads in every venv aisland is in, so a workspace that does not want the record
-had only pytest's own switches (`-p no:aisland_test_stats`, `PYTEST_ADDOPTS`, an `addopts` line) — each set by hand,
-none visible to aisland or its report.
+fast run by. Installed from PyPI it loads in every venv aisland is in, and pytest's own switches (`-p
+no:aisland_test_stats`, `PYTEST_ADDOPTS`, an `addopts` line) are each set by hand and invisible to aisland's report.
 
 ## Decision
 

@@ -1,13 +1,13 @@
-# A project's wheels folder is a find-links path of the generated `uv.toml` (2026-10-23)
+# A project's wheels folder is a find-links path of the generated `uv.toml`
 
-*2026-10-23* [wheels]
+[wheels]
 
 ## Context
 
-A project shipping the wheels of what PyPI lacks (`aisland wheels build`) already carried `[tool.uv] find-links =
+A project shipping the wheels of what PyPI lacks (`aisland wheels build`) carries `[tool.uv] find-links =
 ["wheels"]`, but uv reads a project's `[tool.uv]` only when it runs inside that folder. `aisland setup` runs uv from
-the workspace root, so the wheels were never seen: installing the project failed on a dependency only the folder held
-until `python wheels/install.py` had run by hand.
+the workspace root, where the wheels are not seen: installing the project failed on a dependency only the folder
+held until `python wheels/install.py` had run by hand.
 
 ## Decision
 

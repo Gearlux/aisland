@@ -1,21 +1,19 @@
-# A project names its click CLIs, and the package names nothing of the workspace it was written in (2026-10-28)
+# A project names its click CLIs, and the package names nothing of the workspace it was written in
 
 ## Context
 
-A finding of the release review's second pass: the package carried names of the workspace it was written in — a
-completion row for one project's CLI, a fallback e-mail address, a private project and a company in comments, the
-editor template's placeholder name, a setup note naming a log tool in workspaces that never had it. The completion
-row could not simply be computed: importing each script to ask "is it click?" was measured first, 2 minutes in the
-workspace aisland is developed in, and it still missed the one CLI it was for, whose `main` is a plain function
-calling a click group.
+A package anyone installs must not carry names of the workspace it was written in: a completion row for one
+project's CLI, a private project or a company in comments, the editor template's placeholder name. The completion
+row cannot simply be computed: importing each script to ask "is it click?" took 2 minutes in a large workspace, and
+still missed the one CLI it was for, whose `main` is a plain function calling a click group.
 
 ## Decision
 
 A project names its click scripts in `[tool.aisland] click-commands`, read in stage 1 of discovery
 (`discovery._click_commands`) and refused naming the line when no `[project.scripts]` entry has the name; `aisland
 completion install` gives them click's completion beside aisland's own row of `NON_LIQUIFAI_CLIS`. The editor
-template's placeholder is `WORKSPACE`; the unused fallback address is gone; the private and company names left the
-comments, pinned over every file of the package.
+template's placeholder is `WORKSPACE`; no file of the package holds a private or company name, pinned over every
+file of the package (`tests/test_no_private_names.py`).
 
 ## Consequences
 

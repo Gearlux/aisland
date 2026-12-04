@@ -1,4 +1,4 @@
-# A terminal on the remote machine rides the VS Code tunnel it already runs (2026-10-21)
+# A terminal on the remote machine rides the VS Code tunnel it already runs
 
 ## Context
 
@@ -9,14 +9,13 @@ sshd on the box (there is none, and running one is a platform change) and a seco
 The VS Code CLI's own source (`cli/src/tunnels/control_server.rs`) shows the tunnel is enough. It publishes a control
 port, 31545, whose `spawn` request starts any program on the machine and streams its stdin, stdout and stderr back,
 and a connection arriving through the tunnel needs no handshake of its own (`requires_auth: AuthRequired::None`) — the
-relay admitted only the tunnel's owner. Measured on a remote box (2026-10-21), over `devtunnel connect` and a
-30-line MessagePack client: `version` 1.143.0 protocol 6 on connect; `spawn sh -c 'uname -a; tty; …'` answered with
-the box's kernel, `not a tty`, an empty `$SHELL`, `python3` on the PATH but no `aisland`, and what was written to
-stdin echoed back through `cat`.
+relay admitted only the tunnel's owner. Measured on a remote box over `devtunnel connect` and a 30-line MessagePack
+client: `spawn sh -c 'uname -a; tty; …'` answered with the box's kernel, `not a tty`, an empty `$SHELL`, `python3` on
+the PATH but no `aisland`, and stdin echoed back through `cat`.
 
 ## Decision
 
-- **The way through is Microsoft's `devtunnel connect`, on the connecting machine only.** Signed in with the
+- **The way through is the `devtunnel connect` CLI, on the connecting machine only.** Signed in with the
   account the box's tunnel runs under, `devtunnel list -j` lists that tunnel (label `vscode-server-launcher`, its
   name as another label) and `connect <id>` forwards its ports to `localhost` on the same numbers — it has no option
   to choose another. aisland starts that forward per session and stops it when the shell ends.
@@ -28,11 +27,10 @@ stdin echoed back through `cat`.
   (from its password entry — `$SHELL` is empty there) in the home folder or `--cwd`. The box needs a Python and
   nothing else; the helper imports only the standard library. Its stdin is framed — one-byte kind, four-byte length —
   so one stream carries keystrokes and window sizes; its stdout is the terminal's bytes.
-- **The shell is interactive, not a login shell** (chosen 2026-10-21), as an editor's terminal starts it on
-  Linux. Started as a login shell it read `~/.profile` only, and on a box whose `~/.profile` was trimmed of the block
-  that loads `~/.bashrc` it had no colour prompt and no `ls --color` (measured: `PS1` was `/etc/bash.bashrc`'s,
-  `alias ls` not found); interactive, `~/.bashrc` runs. `~/.profile`'s PATH lines are not lost: the tunnel's
-  environment, inherited from the shell `aisland tunnel start` ran in, already carries them.
+- **The shell is interactive, not a login shell** (user choice), as an editor's terminal starts it on Linux. A login
+  shell reads `~/.profile` only: on a box whose `~/.profile` lacked the block loading `~/.bashrc` it had no colour
+  prompt and no `ls --color`. `~/.profile`'s PATH lines are not lost: the tunnel's environment, inherited from the
+  shell `aisland tunnel start` ran in, carries them.
 - **When the input ends the shell gets Ctrl-D, not a hang-up**, so what was typed before still runs; a program that
   ignores it is hung up 10 s later.
 - **A taken port 31545 is refused**, naming its process: a forward started by hand reaches a machine nothing names.
@@ -48,12 +46,12 @@ stdin echoed back through `cat`.
 ## Example
 
 ```python
-from aisland import tunnel_connect, tunnel_shell
+from aisland.tunnel import connect, shell
 
-tunnel.connect.remote_command(24, 80, "/mnt/workspace")
+connect.remote_command(24, 80, "/mnt/workspace")
 # ('sh', ['-c', 'for p in python3 python; do … exec "$p" -c "$0" "$@"; done; …', '<helper source>', '24', '80',
 #         '/mnt/workspace'])
-tunnel.shell.encode_resize(33, 111)    # b'r\x00\x00\x00\x04\x00!\x00o' — a window size on the helper's stdin
+shell.encode_resize(33, 111)    # b'r\x00\x00\x00\x04\x00!\x00o' — a window size on the helper's stdin
 ```
 
 ## What you may change

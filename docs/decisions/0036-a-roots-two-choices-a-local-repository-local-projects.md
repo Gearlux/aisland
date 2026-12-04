@@ -1,13 +1,13 @@
 # A root's two choices: a local repository (`--local`), projects it does not record (`track unset`)
 
-*2026-10-23* [local-workspace]
+[local-workspace]
 
 ## Context
 
-`aisland workspace init` always made a root repository and added each project as a submodule, and refused a folder
-that already was one. A workspace whose projects are separate repositories, with no root anyone shares, then showed
-every starting file as untracked (`?? AGENTS.md`, `?? mypy.ini`, …) and every project's new commit as
-` M <project>`, and `git pull-all` committed `chore: sync submodule pointers` into a root nobody reads. A shared root
+A root repository that records each project as a submodule suits a shared root. For a workspace whose projects are
+separate repositories with no root anyone shares, it shows every starting file as untracked (`?? AGENTS.md`, …) and
+every project's new commit as ` M <project>`, and `git pull-all` commits `chore: sync submodule pointers` into a root
+nobody reads. A shared root
 wanted the second half alone: its projects' commits neither shown nor recorded. Dropping the root
 repository (a folder of clones) would lose the per-machine settings kept in its `.git/config` (the editor's theme,
 the `active` choices, mirrors) and a `git pull-all` typed in the root.
@@ -24,7 +24,7 @@ in an existing repository sets it up in place instead of refusing it (`--from` a
 
 ## Consequences
 
-- `git status` in the root no longer shows an untracked project; every per-machine setting and `git pull-all` from
+- `git status` in the root shows no untracked project; every per-machine setting and `git pull-all` from
   the root keep working.
 - The root keeps the commit it last recorded: a `git submodule update` typed there would put the project back on
   it, detached. aisland runs it only for an empty folder, so it never does.

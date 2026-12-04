@@ -1,14 +1,13 @@
-# aisland installs its own tools when a feature first needs one, after asking (2026-10-28)
+# aisland installs its own tools when a feature first needs one, after asking
 
 [on-demand-tools]
 
 ## Context
 
-`aisland setup` ran Homebrew for every one of aisland's tools — process-compose, docker, colima, act, SwiftBar — then
-downloaded the Jenkins WAR and installed the Java it names, on every machine, whatever the workspace used. A service
-command that found process-compose missing installed it at once, adding a third-party tap, from a status-like command
-or a script. The release review found a two-project workspace getting a GUI app, a container engine and a JDK it never
-asked for.
+Installing every one of aisland's tools at setup — process-compose, docker, colima, act, SwiftBar, the Jenkins WAR and
+the Java it names — gave a two-project workspace a GUI app, a container engine and a JDK it never asked for. And a
+service command that installed a missing process-compose at once added a third-party tap from a status-like command
+or a script.
 
 ## Decision
 

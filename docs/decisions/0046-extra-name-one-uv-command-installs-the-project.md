@@ -1,9 +1,9 @@
-# `--extra NAME`: one uv command installs the project with its wheels (2026-10-27)
+# `--extra NAME`: one uv command installs the project with its wheels
 
 ## Context
 
-A project installed outside the workspace from a checkout took two commands: `python wheels/install.py --installer uv
---all --no-project --reinstall`, then `uv pip install -e ./<project> --no-deps`. The maintainer wanted one:
+A project installed outside the workspace from a checkout takes two commands with `install.py` (the wheels, then
+`uv pip install -e ./<project> --no-deps`). The maintainer wanted one:
 `uv pip install -e ./<project>[wheels]`. An extra holds requirement names; what makes uv take the folder's wheels
 is a source per name. Measured with uv 0.13.5: a `[tool.uv.sources]` entry conditional on an extra
 (`{ path = "wheels/<file>", extra = "wheels" }`) is read by `uv pip install` of the project, applies only while that
@@ -21,6 +21,10 @@ checked before any build: NAME must be in `[tool.aisland] manual-extras` (taken 
 replace the workspace's checkouts), and no key outside the markers may hold NAME or a source of a built wheel.
 `--commit` commits `pyproject.toml` with `wheels/`.
 
+A build without `--extra` keeps an existing block current (user request): a forgotten flag left the sources naming
+wheel files the rebuild deleted, and the install failed on the other machine. Not under `--include-project`, whose
+build installs the project's own wheel and leaves the block unless `--extra` is given.
+
 ## Consequences
 
 - The generated `wheels/README.md` leads with the uv command; `install.py` stays for pip, which reads no uv sources.
@@ -37,11 +41,7 @@ uv pip install -e ./app[wheels]        # from the folder holding app, on the oth
 
 ## What you may change
 
-- Another name than `wheels`, or several runs writing several extras (each its own markers) — not built yet.
-- Remembering (asked for 2026-10-27): a build without `--extra` keeps an existing block current, since a
-  forgotten flag left the sources naming wheel files the rebuild deleted and the install failed on the other
-  machine. Not with `--include-project`, whose build installs the project's own wheel and leaves the block unless
-  `--extra` is given; the regenerate command names `--extra` only there.
+- Another name than `wheels`, or several runs writing several extras (each its own markers) — not built.
 - Never: tying the extra to `--include-project` (aisland's own run would publish it), or a hand-maintained copy of
   the list beside the generated one.
 

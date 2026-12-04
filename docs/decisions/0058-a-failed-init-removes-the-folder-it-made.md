@@ -1,9 +1,9 @@
-# A failed `init` removes the folder it made (2026-10-28)
+# A failed `init` removes the folder it made
 
 ## Context
 
-A finding of the release review's second pass: `init --from` stopped by a project that cannot be cloned left a
-repository holding the first projects, and the same command then refused it ("already a git repository").
+An `init --from` stopped by a project that cannot be cloned left a repository holding the first projects, and the
+same command then refused it ("already a git repository").
 
 ## Decision
 

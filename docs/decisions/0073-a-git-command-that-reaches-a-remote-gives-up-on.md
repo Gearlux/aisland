@@ -1,13 +1,10 @@
 # A git command that reaches a remote gives up on one that stops sending
 
-*2026-11-01*
-
 ## Context
 
-`gitcmd.git(network=True)` had a 60 s overall limit, but no caller used it: the mirror sync, the wheels prune, the
-fetch before an untracked project's branch switch and the fetch before a local source's switch each ran git on their
-own, without a limit. A remote that accepts the connection and then sends nothing (a stuck proxy, a VPN that dropped
-the route) left `git` waiting forever — measured against a local server that accepts and never answers: still
+Network git calls run without a limit — the mirror sync, the wheels prune, the fetch before a branch switch — wait
+forever on a remote that accepts the connection and then sends nothing (a stuck proxy, a VPN that dropped
+the route) — measured against a local server that accepts and never answers: still
 waiting when killed. An overall limit is wrong for those calls: a first push to a mirror or a prune's force-push can
 take many minutes and is healthy.
 
@@ -20,7 +17,7 @@ take many minutes and is healthy.
   `wheels.prune._run`) add it with no overall limit; `gitcmd.fetch` is the best-effort fetch with the guard alone.
 - git has such a setting over HTTP(S) only. Over SSH a silent server is bounded by ssh's own `ServerAliveInterval`;
   aisland does not set `core.sshCommand`, which is the user's.
-- The doctor's probes and the tunnel's sign-in question got limits too (`doctor.PROBE_SECONDS`,
+- The doctor's probes and the tunnel's sign-in question have limits too (`doctor.PROBE_SECONDS`,
   `tunnel.host.ANSWER_SECONDS`): the MCP server answers through them, and one hung probe stopped every tool.
 
 ## Consequences

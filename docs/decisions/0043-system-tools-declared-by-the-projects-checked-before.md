@@ -1,22 +1,20 @@
 # System tools: declared by the projects, checked before installing, aisland's own in the package
 
-*2026-10-23* [provision]
+[provision]
 
 ## Context
 
-`aisland provision` (and setup's first step) read `[tool.aisland.sys-dependencies]` from every checked-out project,
-aisland's own `pyproject.toml` among them, and installed the lot. A wrong key or a value that was no list was skipped
-silently, an unknown userspace tool was named only on Linux in the middle of setup, nothing showed what a machine
-needed without installing it, and a workspace whose aisland came from a wheel had no aisland `pyproject.toml` to
-read — it got no service supervisor.
+Projects declare the system tools they need in `[tool.aisland.sys-dependencies]`. Read loosely, a wrong key or a value
+that is no list is skipped silently, an unknown userspace tool surfaces only in the middle of setup, and nothing shows
+what a machine needs without installing it. And aisland's own tools cannot live in its `pyproject.toml`: a workspace
+whose aisland came from a wheel has none to read, and got no service supervisor.
 
 ## Decision
 
 Discovery reads the declaration (stage 1) and refuses what it cannot use, naming the file and the line. aisland's own
 tools are `provision.AISLAND_TOOLS`, in the package. `aisland workspace provision` lists this machine's tools (who
-needs each, whether it is installed) and `install` installs them, the function setup runs (since 2026-10-28 for
-the projects' declarations only: record "aisland installs its own tools when a feature first needs one, after
-asking"); `aisland provision` is gone. There is no configure plugin: which projects a machine has (the `active` plugin) already decides its tools.
+needs each, whether it is installed) and `install` installs them; setup runs it for the projects' declarations only
+(record 0052). There is no configure plugin: which projects a machine has (the `active` plugin) already decides its tools.
 
 ## Consequences
 

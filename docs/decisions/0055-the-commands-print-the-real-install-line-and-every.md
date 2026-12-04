@@ -1,10 +1,10 @@
-# The commands print the real install line, and every command is on a page (2026-10-28)
+# The commands print the real install line, and every command is on a page
 
 ## Context
 
-A finding of the release review's second pass: the install command `init` and the venv error printed was a
-placeholder (`<the aisland wheel>`); twelve commands were on no page; the README listed no requirement but Python and
-no environment variable.
+A line a person copies must run: an install command printed as a placeholder (`<the aisland wheel>`) does not. And a
+command no page shows, or a variable the README does not list, is found only by reading the code (twelve commands
+were on no page).
 
 ## Decision
 

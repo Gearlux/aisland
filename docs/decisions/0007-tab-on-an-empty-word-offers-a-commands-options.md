@@ -1,4 +1,4 @@
-# TAB on an empty word offers a command's options (2026-10-21)
+# TAB on an empty word offers a command's options
 
 ## Context
 

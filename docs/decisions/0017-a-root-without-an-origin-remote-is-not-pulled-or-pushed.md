@@ -1,7 +1,5 @@
 # A root without an origin remote is not pulled or pushed, and its submodules follow their own branch
 
-*2026-10-21*
-
 ## Context
 
 `aisland workspace init` makes the root with `git init` and adds no remote: the root of such a
@@ -19,11 +17,13 @@ and `push-all` stopped on `git push origin <branch>` in the root after pushing t
 
 ## Decision
 
-When the root has no `origin` remote, `pull-all` neither fetches nor merges it, pulls each submodule
-on the branch it is on (the root's branch is then a local name, shared with nobody), and still
-records what came in from origin under the same rule (only origin's commits, never backwards).
-`push-all`, both forms, skips such a root and says so. A root with an origin is unchanged: a
-submodule off its branch is still listed, not pulled.
+- **A root without an `origin` remote** is neither fetched nor merged by `pull-all`; each submodule is pulled on the
+  branch it is on (the root's branch is then a local name, shared with nobody), and what came in from origin is still
+  recorded under record 0016's rule. `push-all`, both forms, skips such a root and says so.
+- **A root with an origin** lists a submodule off its branch, not pulled — unless the submodule is on a `dev/<name>`
+  branch of its own (user request): commits go to any `dev/*` branch and `/push-all` pushes it, so it must be pulled
+  first or its push is rejected. It is pulled on THAT branch, and the root records no pointer for it: the root's
+  branch is not where that work lives.
 
 ## Consequences
 
@@ -43,13 +43,9 @@ root                   recorded submodule pointers: beta
 ## What you may change
 
 - The wording, with `tests/test_git_pull_push_all.py` and `tests/test_folder_git_aliases.py`.
-- What must not change: with an origin, a submodule off the root's branch and outside `dev/*` is
-  never pulled (`::test_a_submodule_off_the_roots_branch_is_not_pulled`).
-- (2026-10-28, on request) A submodule on a `dev/<name>` branch of its own is pulled on THAT
-  branch — commits go to any `dev/*` branch, and `/push-all` pushes it, so it must be pulled first
-  or its push is rejected. The root, on another branch, records no pointer for it: the root's
-  branch is not where that work lives
-  (`::test_a_submodule_on_its_own_dev_branch_is_pulled_on_it_and_its_pointer_left`).
+- What must not change: with an origin, a submodule off the root's branch and outside `dev/*` is never pulled
+  (`::test_a_submodule_off_the_roots_branch_is_not_pulled`); one on its own `dev/*` branch is pulled there and its
+  pointer left (`::test_a_submodule_on_its_own_dev_branch_is_pulled_on_it_and_its_pointer_left`).
 
 ---
 

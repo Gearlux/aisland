@@ -1,6 +1,6 @@
 # The detail of the wheels check, the completion families and the folder git aliases
 
-*Written down 2026-12-04, from the rules the agent rulebook carried; the mechanisms are older.* [wheels-completion-aliases]
+[wheels-completion-aliases]
 
 ## Context
 
@@ -16,13 +16,13 @@ which program each completion family asks, and how the git aliases work in a wor
 
 ## Consequences
 
-- Every module is imported, not only the packages (`__main__` skipped). A package that fails, or a module missing a workspace project's
-  module, is a break; a deeper module missing what no workspace project ships (an optional extra's) is a warning, never
-  an exit 1 — only a `ModuleNotFoundError` of such a module; any other error of a deeper module is a break when a
+- Every module is imported, not only the packages (`__main__` skipped). A package that fails, or a module missing a
+  workspace project's module, is a break; a deeper module missing what no workspace project ships (an optional
+  extra's) is a warning, never an exit 1 — only a `ModuleNotFoundError` of such a module; any other error of a deeper module is a break when a
   published project is behind, blamed by `attribute_failure` (the innermost traceback frame in a behind project's code,
   else the behind projects whose checkout-only code uses a name the message quotes, else every behind project;
   nothing behind, nobody blamed) (`TestTheRunWithFakedBuilds`, `TestEndToEnd`).
-- What is built is a scope (`WheelsScope`): the default ships what PyPI lacks, `--include-published` every needed
+- What is built is a scope (`WheelsScope`, record 0020).
 - **A project whose setuptools discovery would take `wheels/` for a package is refused before anything is built
   (refuse with the fix, never hide the folder or edit the project).** `wheels_folder_problem`: a setuptools project (or
   no `build-backend`) without `setup.py`, with no `packages` list or `py-modules`, and either automatic discovery in a
@@ -37,16 +37,12 @@ which program each completion family asks, and how the git aliases work in a wor
   workspace CLI in aisland. argcomplete: no member; never add a row for a project's argparse CLI.
 - liquifai is never a dependency of aisland, not even behind an extra: a venv without it has no liquifai app, so the
   install writes the other families; the default shell is the one that reads the file (`completion.shell_of`: bash
-  for a `*bashrc*` file — the workspace file `project.bashrc` sources included —, zsh for `*zshrc`, fish for
+  for a `*bashrc*` file, the one `project.bashrc` sources included; zsh for `*zshrc`, fish for
   `.fish`), else `completion.login_shell` (`$SHELL`'s name, else bash).
   `--target-rc` appends marked blocks only; program lookup is venv-first.
-- **The generated block LEAVES a non-interactive shell at once** (`_INTERACTIVE_ONLY`, the block's first line after
-  its provenance header): every line below it RUNS its CLI to get the script, so a non-interactive shell that reads
-  the file executes them — and with `BASH_ENV` pointing at the file that sources this one, click's own `bash --norc
-  -c 'echo "${BASH_VERSION}"'` probe reads it and runs the CLI again, which probes again. Unguarded it filled a
-  machine's process table and is SELF-SUSTAINING: a clear is `while` over `pkill -9 -f BASH_VERSION; pkill -9 -f
-  'venv/bin/aisland$'` (anchored: the bare, argument-less invocations are the bomb's; `aisland tunnel …` is a
-  person's). Never add a line to the block that runs a program before the guard
+- **The generated block leaves a non-interactive shell at once** (`_INTERACTIVE_ONLY`, the block's first line
+  after its provenance header; why, and how a running chain is cleared: record 0006). Never add a line to the block
+  that runs a program before the guard.
 - **Every alias is stored on ONE line.** `set_alias` turns a body's newlines into spaces: git-filter-repo (which
   `aisland wheels prune` runs) reads `git config --list` line by line as `key=value` and crashed on the multi-line
   `tag-all`, `status-all` and `safe`. A body may be written over several lines in the script; each statement ends with

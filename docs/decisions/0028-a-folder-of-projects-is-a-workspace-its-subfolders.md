@@ -1,9 +1,9 @@
-# A folder of projects is a workspace: its subfolders are read as submodules (2026-10-19)
+# A folder of projects is a workspace: its subfolders are read as submodules
 
 ## Context
 
-Every project list aisland kept came from `.gitmodules`. A folder of projects without one — plain
-folders, or each project its own git clone — was no workspace at all. Measured with aisland from a
+A project list read only from `.gitmodules` makes a folder of projects without one — plain folders, or each project
+its own git clone — no workspace at all. Measured with aisland from a
 wheel in `acme/{alpha,beta}` (beta needing alpha), no git anywhere:
 
 ```text
@@ -42,7 +42,7 @@ submodules", `git pull-all` and `git push-all` included.
 Rejected: generating a `.gitmodules` for the folder (it would claim submodules git does not have,
 and the root may not be a repository); every ancestor holding projects counting as a workspace (a
 home folder holding one project would become the workspace of every folder under it); building a
-wheel from a folder outside git (the wheels record's reason — a working tree carries what a commit
+wheel from a folder outside git (record 0019's reason — a working tree carries what a commit
 does not).
 
 ## Consequences

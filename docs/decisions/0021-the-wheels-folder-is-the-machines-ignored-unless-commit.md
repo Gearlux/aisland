@@ -1,16 +1,15 @@
-# The wheels folder is the machine's: ignored unless `--commit`, carried as one self-installing zip (2026-10-18)
+# The wheels folder is the machine's: ignored unless `--commit`, carried as one self-installing zip
 
 ## Context
 
 A `--all` build of one project is 26 wheels and 5.1 MB, rebuilt whenever a dependency moves. The folder sat
 in the project's tree with nothing ignoring it, so every `/commit-all` swept the wheels into history, and the
 user wanted them out unless asked for. The wheels also have to reach a machine that has neither the
-workspace nor aisland (`aisland` was not on PyPI then), so carrying them must not need aisland there.
+workspace nor aisland, so carrying them must not need aisland there.
 
 ## Decision
 
-Chosen 2026-10-18: the opt-in flag commits by itself; both command shapes; a project's
-already-tracked wheels untracked.
+User choice: the opt-in flag commits by itself; a project's already-tracked wheels are untracked.
 
 - **Every run writes `wheels/.gitignore` holding `*`.** The folder ignores itself, the ignore file
   included, so git never sees it. A run that finds files of the folder still tracked prints the
@@ -29,10 +28,8 @@ already-tracked wheels untracked.
 - **`aisland wheels` is a group** (`build`, `zip`, `install`); a first word that names no command is the
   project to build, and `--install ZIP` on the group is the short form of `install`.
 
-Rejected:
-- **A flag that only leaves the folder visible to git** (`--track`): the maintainer wanted the command to
-  commit.
-- **Installing from the zip through aisland only**: the machine that needs the zip has no aisland.
+Rejected: a flag that only leaves the folder visible to git (`--track`) — the maintainer wanted the command to
+commit; installing the zip through aisland only — the machine that needs it has no aisland.
 
 ## Consequences
 
@@ -46,14 +43,6 @@ Rejected:
 aisland wheels build planner --all --zip
 # … Zip: planner/wheels/planner-wheels.zip (…) — install it from the planner folder with: python planner-wheels.zip
 cd ~/src/planner && python ~/Downloads/planner-wheels.zip --dry-run   # the other machine
-```
-
-```python
-from aisland import wheels
-from aisland.workspace.projects import get_workspace_root
-
-report = wheels.vendor_wheels(get_workspace_root(), "planner", commit=True, make_zip=True)
-report.committed, report.commit_note, report.zip_file
 ```
 
 ## What you may change

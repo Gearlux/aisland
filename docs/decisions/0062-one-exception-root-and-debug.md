@@ -1,11 +1,10 @@
-# One exception root, and `--debug` (2026-10-29)
+# One exception root, and `--debug`
 
 ## Context
 
-The release review counted 116 `raise click.ClickException` in library code, five exception classes deriving from
-click's and three from bare `Exception`, two library functions ending the process with `SystemExit(1)`, a module
-printing its own `Error:` lines and returning 1, eight `except Exception: pass`, and no way to see where an error came
-from: an `OSError` reached the user as a raw traceback, a refusal never showed one.
+A review counted 116 `raise click.ClickException` in library code, exception classes deriving from click's or bare
+`Exception`, library functions ending the process with `SystemExit(1)`, eight `except Exception: pass`, and no way to
+see where an error came from: an `OSError` reached the user as a raw traceback, a refusal never showed one.
 
 ## Decision
 
@@ -17,8 +16,8 @@ Downloads go through `downloads.download` (urllib's `urlretrieve` has no timeout
 
 ## Consequences
 
-`aisland check` now ends with `Error: the quality gates failed: <projects>` instead of a silent exit 1; the source
-commands raise instead of returning 1. A library function never ends the process.
+`aisland check` ends with `Error: the quality gates failed: <projects>`, never a silent exit 1; the source
+commands raise, never return 1. A library function never ends the process.
 
 ## Example
 
@@ -29,7 +28,7 @@ class ReleaseProbeError(AislandError, ConnectionError): ...
 
 ## What you may change
 
-Which builtin exceptions the group words as one line (today `OSError` and `SubprocessError`, which holds `CalledProcessError` and `TimeoutExpired`): add one only for a
+Which builtin exceptions the group words as one line (`OSError` and `SubprocessError`, which holds `CalledProcessError` and `TimeoutExpired`): add one only for a
 failure of the machine, never of aisland's own logic.
 
 ---

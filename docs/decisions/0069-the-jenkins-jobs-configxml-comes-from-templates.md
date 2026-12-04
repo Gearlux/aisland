@@ -1,13 +1,13 @@
-# The Jenkins jobs' `config.xml` comes from templates that escape every value (2026-11-05)
+# The Jenkins jobs' `config.xml` comes from templates that escape every value
 
-*2026-11-05* (the record [jenkins-job-templates]; follows "The CI files come from a template set")
+[jenkins-job-templates] (follows record 0068)
 
 ## Context
 
-`services/jenkins_jobs.py` wrote each job's `config.xml` — the multibranch job, the local job, the orchestrator, the
-nightly check — as a Python f-string, escaping each value by hand with `xml.sax.saxutils.escape`. A value that was
-forgotten reached the XML as markup: the nightly check's description held the workspace's name unescaped, so a name
-with `&` or `<` wrote a file Jenkins cannot read.
+Each job's `config.xml` — the multibranch job, the local job, the orchestrator, the nightly check — written as a
+Python f-string escapes each value by hand, and a value that is forgotten reaches the XML as markup: the nightly
+check's description held the workspace's name unescaped, so a name with `&` or `<` wrote a file Jenkins cannot
+read.
 
 ## Decision
 
@@ -20,11 +20,18 @@ script into `&#39;` or `&#34;`, changing every job's bytes. Values go into eleme
 
 ## Consequences
 
-For 87 configs rendered before and after (urls with `&`, `<` and quotes, scripts with `<`, `&`, `${x}`, `{{`, `{%`,
-`]]>`) the files are byte for byte the same but one: the nightly check of a workspace whose name holds `&` or `<`,
-whose description is now escaped (it was invalid XML). `markupsafe` becomes a declared dependency (jinja2 already
-brought it). `tests/test_jenkins_job_templates.py` renders every template with hostile values and reads each back
-through ElementTree.
+A value holding `&`, `<`, quotes, `${x}`, `{{`, `{%` or `]]>` renders as valid XML. `markupsafe` is a declared
+dependency (jinja2 brings it). `tests/test_jenkins_job_templates.py` renders every template with hostile values and
+reads each back through ElementTree.
+
+## Example
+
+```python
+from aisland.ci.jenkins_job_config import nightly_check_config
+
+nightly_check_config("R&D <lab>")
+# … <description>Reports the nightly runs of R&amp;D &lt;lab&gt;.local each weekday morning.</description> …
+```
 
 ## What you may change
 

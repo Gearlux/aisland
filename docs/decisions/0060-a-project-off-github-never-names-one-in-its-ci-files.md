@@ -1,11 +1,11 @@
-# A project off GitHub never names one in its CI files (2026-10-28)
+# A project off GitHub never names one in its CI files
 
 ## Context
 
 `aisland jenkins scaffold` installs a dependency that is not released on PyPI from its GitHub repository
 (`uv pip install --no-deps git+https://github.com/<owner>/<dep>.git@main`). For a project whose own remote is a
-company's Bitbucket server that wrote the workspace's GitHub owner and project names into the company's repository —
-the very thing such a repository must not reveal. Two such projects had these lines committed: 16 in one `ci.yml`.
+company's server that writes the workspace's GitHub owner and project names into the company's repository — the
+very thing such a repository must not reveal (16 such lines in one `ci.yml`).
 
 ## Decision
 
@@ -13,7 +13,7 @@ For a project off GitHub the unreleased dependencies come from the wheels it com
 `aisland wheels build --extra <name>` writes (its block is found by `wheels.extra.remembered_extra`) joins the install
 line, and no git-URL line is written. A dependency no wheel of that extra holds, or a project with no such extra, is
 refused before any file is written, naming the dependencies and the command that ships them. A released dependency
-resolves from PyPI as before.
+resolves from PyPI.
 
 ## Consequences
 

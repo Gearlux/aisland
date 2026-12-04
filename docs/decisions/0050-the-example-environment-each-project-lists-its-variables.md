@@ -1,14 +1,13 @@
-# The example environment: each project lists its variables, aisland concatenates them (2026-10-27)
+# The example environment: each project lists its variables, aisland concatenates them
 
 ## Context
 
 Every config and project reads machine settings from the workspace's `.env` (`DATA_ROOT`, a service's token, a
-library's switch), and a new machine had nothing to start from but `workspace init`'s five-line template; which
-variables a project reads lived in its README if anywhere, and drifted. The maintainer asked for the variables in every
-project and an aisland command that concatenates them into a file to copy to `.env`; their choices: two files per
-project — `env.complete` (every variable, written by the agent) and `env.example` (the ones a person normally sets,
-written by the user) — the workspace's two files generated per machine and never committed, a variable several
-projects read merged under the project that defines it, a generated test in each project, `--missing` to compare an
+library's switch). Without a list per project, a new machine has nothing to start from, and which variables a project
+reads lives in its README if anywhere, and drifts. The maintainer's choices: two files per project — `env.complete`
+(every variable, written by the agent) and `env.example` (the ones a person normally sets, written by the user) —
+concatenated by aisland into the workspace's two files, generated per machine and never committed; a variable several
+projects read merged under the project that defines it; a generated test in each project; `--missing` to compare an
 existing `.env`.
 
 ## Decision
@@ -16,7 +15,7 @@ existing `.env`.
 - A project's file is a small line grammar (`env_example.read_project`): `# NAME=VALUE  description` (two spaces part
   value and description), `# -- heading`, `# not for .env: NAME … — reason`, other comments. A line that is no
   comment is refused naming its line — the file is copied to `.env`, so it must set nothing.
-- `aisland workspace env-example` (and `aisland setup`, step 5b) reads every checked-out project's files of both kinds
+- `aisland workspace env-example` (and `aisland setup`) reads every checked-out project's files of both kinds
   before writing either, and renders each kind in `env_example.project_order`: the editor file's dependency order
   (`projects.dependency_order` over the folders sorted by name), so the first project reading a variable is the
   library that defines it. A variable is listed once, there, `also read by:` the others, each other wording of its
@@ -39,7 +38,7 @@ reads would never be in it); editing `.env` (`--missing` prints, the person past
 - A name the code builds at run time (a prefix plus a key) is not seen by the test; the project lists it by hand.
 - A project that discovery does not know (no installable `pyproject.toml`) comes after the others, in the workspace's
   listing order.
-- The Bitbucket projects' generated test names aisland in its header, as their generated Jenkinsfiles already do.
+- The generated test names aisland in its header, as the generated CI files do.
 
 ## Example
 
