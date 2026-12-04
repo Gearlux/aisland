@@ -71,7 +71,7 @@ uv venv --seed .venv && .venv/bin/pip install aisland   # the workspace's own ai
     vscode-init-bash.sh       written
     workspace.toml            the projects, how to start another machine from them
     git aliases               pull-all, push-all, … in the local git config
-    .agents/                  harness: aisland (6 commands, 1 script, rules) (`.claude/commands` links to its commands)
+    .agents/                  harness: aisland (9 commands, 2 scripts, rules) (`.claude/commands` links to its commands)
     AGENTS.md                 written (imports the rules; CLAUDE.md and GEMINI.md link to it)
 ```
 
@@ -154,7 +154,7 @@ aisland comes with the habits of the workspace it grew in. Each one can be left 
 | run the local services | `aisland services start [NAME…]` | [services](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/services.md) |
 | check the environment | `aisland doctor` | [doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md) |
 | see where a command failed | `aisland --debug <command>` (every error is one `Error:` line, exit 1; this adds its traceback and aisland's debug log) | [doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md) |
-| check every project, or one, before a push | `aisland check [<project>]` (isort, black, flake8, mypy, pytest, `act`; `--write` lets isort and black rewrite) | [ci](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/ci.md#check-quality-gates) |
+| check every project, or one, before a push | `aisland check [<project>]` (isort, black, flake8, mypy, pytest, cargo, `act`; `--write` lets isort, black and cargo fmt rewrite) | [ci](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/ci.md#check-quality-gates) |
 | write a project's CI files | `aisland jenkins scaffold <project>` | [ci](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/ci.md) |
 | see a project's test runs and slowest tests | `aisland tests report <project>` | [tests](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/tests.md) |
 | carry a project to a machine without the workspace | `aisland wheels build <project>` | [wheels](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/wheels.md) |

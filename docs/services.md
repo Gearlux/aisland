@@ -301,6 +301,8 @@ none. Waiting for an executor is not counted: the node is held before the first 
 | Verify Examples | 15 min |
 | Verify Notebooks | 15 min |
 | Node Tests | 10 min |
+| Rust Tests | 15 min |
+| Rust Examples | 15 min |
 
 A timed-out stage ends the build's console with the line the morning report quotes:
 
@@ -318,7 +320,8 @@ limit stays an abort. The process the stage was waiting on may outlive it: Jenki
 and goes on without it. A pytest killed this way writes no report, and each pytest step removes
 the previous build's report and coverage files before it runs, so Jenkins never records
 yesterday's tests for a build that ran out of time. The GitHub workflow `ci.yml` gives each of those jobs three
-times its stage's limit (unit tests 45, slow tests 180, examples and notebooks 45, Node tests 30 minutes), since a GitHub runner is
+times its stage's limit (unit tests 45, slow tests 180, examples and notebooks 45, Node tests 30, Rust tests and
+examples 45 minutes), since a GitHub runner is
 slower than a local machine; past it GitHub fails the job. The push `Jenkinsfile` carries no
 limit.
 

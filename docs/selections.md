@@ -90,7 +90,7 @@ anything else up front, naming the file and the line:
 Error: /w/models/pyproject.toml:31: models offers 'mlx' for selection 'framework', but defines no extra of that name
 ```
 
-A selection's own name cannot be one aisland already reads: `name`, `format`, `track` and `test-stats` are
+A selection's own name cannot be one aisland already reads: `name`, `format`, `root`, `track` and `test-stats` are
 `[workspace]` settings, and `extras`, `active`, `mirror` and `source` are `aisland workspace configure` commands of
 aisland's own. A selection named like one is refused the same way, naming its file and line.
 

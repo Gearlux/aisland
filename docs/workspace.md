@@ -28,7 +28,7 @@ uv venv --seed .venv && .venv/bin/pip install aisland
     vscode-init-bash.sh       written
     workspace.toml            the projects, how to start another machine from them
     git aliases               pull-all, push-all, … in the local git config
-    .agents/                  harness: aisland (6 commands, 1 script, rules) (`.claude/commands` links to its commands)
+    .agents/                  harness: aisland (9 commands, 2 scripts, rules) (`.claude/commands` links to its commands)
     AGENTS.md                 written (imports the rules; CLAUDE.md and GEMINI.md link to it)
 Next:
     cd /Users/you/work/acme
@@ -308,8 +308,9 @@ Error: workspace.toml:2: workspace.toml is format 2, written for a newer aisland
 ```
 
 **A key aisland does not read is named.** A project's table holds `path`, `url`, `branch` and the settings of
-`aisland workspace configure` (`source`, `version`, `distribution`, `mirror`, `active`) and of `track` and
-`test-stats`; `[workspace]` holds `format`, `name`, `track`, `test-stats` and the selections. Any other key — a typo,
+`aisland workspace configure` (`source`, `version`, `distribution`, `mirror`, `active`), of `track` and
+`test-stats`, and its `ci` table ([ci](ci.md)); `[workspace]` holds `format`, `name`, `root`, `track`, `test-stats`
+and the selections. Any other key — a typo,
 most often — is kept as written and does nothing, so `aisland setup`, `aisland workspace show` and
 `aisland workspace configure` name it with its line and the key it is closest to, and go on:
 

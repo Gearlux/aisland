@@ -44,7 +44,7 @@ touched by `aisland services reset`, which wipes each **service's** own director
 ## Inspecting and undoing a clean (`aisland backups`)
 
 `aisland clean` acts on a project's working tree; `aisland backups` acts on the store it
-writes to. Two verbs:
+writes to. Three verbs:
 
 ```bash
 aisland backups list                 # everything in the store, newest first
