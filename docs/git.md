@@ -110,7 +110,8 @@ To use it (creates the tag locally **and** pushes it to every remote in one comm
 git tag-all 'v1.0.0' 'First stable release'
 ```
 
-> Tags are non-forcing: if `<tag>` already exists, the command aborts before pushing. Delete it first (`git tag -d <tag>` / `git submodule foreach 'git tag -d <tag>'`) to re-tag.
+> Tags are non-forcing: an existing `<tag>` is never moved. Its creation fails, and the command still pushes the tags
+> that exist — that is how a re-run finishes an interrupted push. Delete it first (`git tag -d <tag>` / `git submodule foreach 'git tag -d <tag>'`) to re-tag.
 
 ### Checking the status of all submodules (`status-all`)
 
