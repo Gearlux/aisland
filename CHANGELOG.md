@@ -35,6 +35,11 @@ next release: it reads `- Unreleased` until the release dates it.
 - **Each installed project's skills reach a session at the workspace root.** Setup links every
   `<project>/.claude/skills/<skill>` into the root's `.claude/skills/`, and takes the link away once the project is no
   longer installed there ([harness](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/harness.md#agent-commands-and-rules-in-every-workspace-the-harness)).
+- **Rules for what a project's `AGENTS.md` and `TASKS.md` hold.** The harness rules give an `AGENTS.md` six
+  sections in a fixed order (what the project is, its structure, its architecture decisions, its rules, the standing
+  rulings, how to work on it), keep history, measurements and feature lists out of it, require every name it cites to
+  exist, and split a file past 400 lines by moving reasons to `docs/architecture.md`; a `TASKS.md` holds open work only
+  ([harness](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/harness.md#agent-commands-and-rules-in-every-workspace-the-harness)).
 
 ### Changed
 - **A harness set that lives in the workspace — a project's or a folder's — is linked**, from a wheel too: a copy kept

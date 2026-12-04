@@ -2,14 +2,38 @@
 
 Open work for this project. Completed items are not archived here — git history is the record.
 
-- [ ] **`aisland clean` does not sweep the tunnel's state** @low @maintenance — the tunnel keeps its CLI binary (~28 MB), log and account in `~/.aisland/tunnel` (per machine, so a `start` and a `status` run from different folders agree), which is outside the workspace state `clean` walks. Either teach `clean` that folder or leave it to `aisland tunnel stop` + a manual `rm`; nothing reclaims it today.
-- [ ] **aisland is not on PyPI** @low @release — `https://pypi.org/pypi/aisland/json` answers 404 (2026-10-21), so a wheel user builds it from this checkout (`python -m pip wheel --no-deps -w dist aisland`). Publishing it makes the README's install line and the `pip install aisland` that `aisland workspace init` prints work.
-- [ ] **`aisland backups` has no scheduled sweep** @low @infrastructure — retention is applied by `aisland clean` and by `aisland backups prune`, both of which someone has to run. A machine that stops cleaning keeps its last backups forever. The pieces exist (`prune_store` is a one-line call); what is missing is a place to run it from — a launchd/systemd timer, or a hook in whatever runs `aisland doctor` on this machine.
-- [ ] **`aisland workspace configure source` for a project on a private INDEX:** the `pypi` kind assumes a public index. A project published to a private index would need the source entry to carry (or resolve) that index, which today only reaches uv via the generated root `uv.toml`. (A private *repository* is already covered — use `github`, whose URL comes from `.gitmodules`.) @low @infrastructure
-- [ ] **Transitive workspace deps of a `pypi`-sourced project** are left to the published wheel's own metadata. That is correct for a leaf library, but a published project that itself depends on an unpublished workspace package would fail to resolve — validate this at `aisland workspace configure source set` time rather than at install time. @low @infrastructure
-- [ ] **The `tracker` selection should offer a "local only" preset** @low @feature — the free self-hostable set (`mlflow`, `tensorboard`, `aim`) is the common choice on a laptop, and spelling all three every time invites a typo. A named preset would also give the docs one command to point at.
-- [ ] **`docker-creds` doctor check ignores per-registry `credHelpers`** @low @maintenance — the check covers the measured skew (a dangling top-level `credsStore`), but a `credHelpers` map entry naming a missing helper produces the identical `exec: docker-credential-<x>: executable file not found` on pulls from that one registry. Same read, one more dict walk — extend `doctor.check_docker_credsstore` when it recurs.
-- [ ] **Guard `tensorflow-metal` the way `opencv-python` is guarded** @low @maintenance — installing it BREAKS `import tensorflow` in a workspace with TensorFlow 2.21: `tensorflow-metal` 1.2.0's `libmetal_plugin.dylib` needs `@rpath/_pywrap_tensorflow_internal.so`, and TF 2.21 ships that file with install name `bazel-out/darwin_arm64-opt/bin/tensorflow/python/lib__pywrap_tensorflow_12_shared_object.dylib`, so every TF run dies at import (measured with a real `pip install`, then uninstalled). Nothing declares it today, which is why nothing is broken — but "install the Metal plugin on a Mac" is the obvious next idea for anyone looking at the sweep's CPU rows. Same SHAPE as the `opencv-python` problem (aisland rules → "Known Environment Skews"), so the same two-part remedy fits: a never-true marker in the generated root `uv.toml` (`setup.uv_config._ROOT_UV_BASE`, which today carries only `lightning`, `opencv-python` and `opencv-python-headless`) and an `aisland doctor` check (`doctor.py`, registered in `CHECKS`) that detects `site-packages/tensorflow-plugins/libmetal_plugin.dylib` beside a TF newer than 2.18 and prints the one-command fix. `jax-metal` needs no guard — it installs and registers cleanly, and fails loudly on the first computation (`unknown attribute code: 22 … StableHLO_v1.14.0`) rather than at import.
-- [ ] **The push `Jenkinsfile` has no stage time limit** @low @infrastructure — `Jenkinsfile.local` holds its long stages to `STAGE_LIMITS` and `ci.yml` to three times them; the push Jenkinsfile runs on another Jenkins whose speed is unmeasured. Add the `limited` wrapper there once it is, and drop `TestALongStageHasATimeLimit::test_the_push_jenkinsfile_carries_no_limit`. Check the `ci.yml` limits against a few GitHub runs' durations once aisland has some.
-- [ ] **The local Jenkins does not run aisland's slow tests yet** @medium @infrastructure — aisland registered `slow` (2026-10-25: 7 tests `aisland tests report aisland` listed) and its `Jenkinsfile.local` gained the `SLOW_TESTS` parameter and Slow Tests stage, but the running Jenkins' orchestrator script was written at seeding and passes `SLOW_TESTS: slowTests()` only to the projects that had the marker then. Re-seed (`aisland jenkins init --local`, which stops Jenkins and prompts) or POST the new `config.xml` of `aisland.local` and the orchestrator (AGENTS.md → "Deploying a template change to a running Jenkins"); until then those tests run only on GitHub's slow leg and by hand (`pytest -m slow`).
-- [ ] **Runnable examples for the docs pages that change a workspace** @low @docs — `examples/` covers the pages whose commands touch only a folder you name or nothing (`02_workspace_init`, `03_doctor`, `04_completion`, `05_notebooks_clean`, plus `01_tunnel_terminal`). The others — workspace setup, sources, selections, git, clean, wheels, services, CI, tests, editor, mcp, harness — have none: from a checkout aisland works on the workspace it is checked out in whatever the current folder, so `aisland setup`, `configure … set` or `clean` in an example would change the real workspace (and in CI, aisland's own checkout). An example for them needs aisland running from a wheel in a throwaway venv (the release smoke test's shape) inside a throwaway workspace; services, CI and the tunnel also need Docker, Jenkins or a remote machine.
+- [ ] **`aisland clean` does not sweep the tunnel's state** @low @maintenance — the VS Code CLI binary, the log and
+  the account live in `~/.aisland/tunnel` (`tunnel/state.py`), outside the workspace state `clean.py` walks. Done:
+  `clean` (or an `aisland tunnel` verb) moves or removes that folder, or `docs/tunnel.md` names the manual `rm` after
+  `aisland tunnel stop`.
+- [ ] **`aisland backups` has no scheduled sweep** @low @infrastructure — retention is applied only by `aisland clean`
+  and `aisland backups prune` (`backups.prune_store`), which someone has to run. Done: a launchd/systemd timer, or a
+  hook in what runs `aisland doctor` on the machine, calls the prune.
+- [ ] **`aisland workspace configure source` for a project on a private INDEX** @low @infrastructure — the `pypi` kind
+  (`workspace/sources.py`, `setup/source_commands.py`) assumes the public index; a private index reaches uv only
+  through the generated root `uv.toml`. Done: a `pypi` source entry carries or resolves its index. (A private
+  repository is covered by `github`.)
+- [ ] **Transitive workspace dependencies of a `pypi`-sourced project are not checked** @low @infrastructure — a
+  published project that depends on an unpublished workspace package fails at install time. Done:
+  `aisland workspace configure source set <project> pypi` refuses it before the deinit (`setup/source_commands.py`).
+- [ ] **The `tracker` selection has no "local only" preset** @low @feature — choosing the self-hostable set means
+  spelling every name in `aisland workspace configure tracker set …`. Done: one named preset `set` accepts
+  (`workspace/selection.py`), shown on `docs/selections.md`.
+- [ ] **The `docker-creds` doctor check ignores per-registry `credHelpers`** @low @maintenance —
+  `doctor.check_docker_credsstore` reads only the top-level `credsStore`; a `credHelpers` entry naming a missing helper
+  fails pulls from that registry the same way. Done: the check walks the map too, with a test in
+  `tests/test_doctor.py`.
+- [ ] **Guard `tensorflow-metal` the way `opencv-python` is guarded** @low @maintenance — `tensorflow-metal` 1.2.0
+  breaks `import tensorflow` beside TensorFlow 2.21 (its `libmetal_plugin.dylib` needs a library TF 2.21 ships under
+  another install name). Done: a never-true marker for it in `setup.uv_config._ROOT_UV_BASE`, and a check in
+  `doctor.CHECKS` that finds `site-packages/tensorflow-plugins/libmetal_plugin.dylib` beside a TF newer than 2.18 and
+  prints the one-command fix. `jax-metal` needs no guard.
+- [ ] **The push `Jenkinsfile` has no stage time limit** @low @infrastructure — `templates/ci/Jenkinsfile.jinja` does
+  not use the `limited` helper `Jenkinsfile.local.jinja` uses. Done: its long stages run inside `limited` with limits
+  measured on the Jenkins that runs it, `TestALongStageHasATimeLimit::test_the_push_jenkinsfile_carries_no_limit` is
+  dropped, and `ci.yml`'s limits (`RUNNER_LIMIT_FACTOR`) are checked against real GitHub run durations.
+- [ ] **No runnable example for the docs pages that change a workspace** @low @docs — `examples/` covers `tunnel`,
+  `workspace init`, `doctor`, `completion` and `notebooks`; workspace setup, sources, selections, git, clean, wheels,
+  services, CI, tests, editor, mcp and harness have none, because from a checkout aisland works on the workspace it is
+  checked out in. Done: those examples run aisland from a wheel in a throwaway venv inside a throwaway workspace (the
+  release smoke test's shape); services, CI and the tunnel also need Docker, Jenkins or a remote machine.

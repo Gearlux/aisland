@@ -158,6 +158,7 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0070 — A project's `pyproject.toml` and `.gitmodules` each have one reader (2026-10-30)](decisions/0070-a-projects-pyprojecttoml-and-gitmodules-each-have.md)
 - [0075 — A workspace combines harness sets](decisions/0075-a-workspace-combines-harness-sets.md)
 - [0076 — A checkout of aisland is one only where a workspace lists it](decisions/0076-a-checkout-of-aisland-is-one-only-where-a-workspace.md)
+- [0091 — What setup installs and generates: dependency cycles together, files rewritten from discovery](decisions/0091-what-setup-installs-and-generates.md)
 
 **Editor, shell and MCP**
 
@@ -173,6 +174,7 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0055 — The commands print the real install line, and every command is on a page (2026-10-28)](decisions/0055-the-commands-print-the-real-install-line-and-every.md)
 - [0063 — Listing the services imports no project's code (2026-10-29)](decisions/0063-listing-the-services-imports-no-projects-code.md)
 - [0065 — The MCP service tools take any service of the workspace (2026-10-29)](decisions/0065-the-mcp-service-tools-take-any-service-of-the-workspace.md)
+- [0088 — The tunnel is one detached process per machine, and its pid is checked before it is signalled](decisions/0088-the-tunnel-is-one-detached-process-per-machine.md)
 
 **Services and Jenkins**
 
@@ -182,6 +184,7 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0052 — aisland installs its own tools when a feature first needs one, after asking (2026-10-28)](decisions/0052-aisland-installs-its-own-tools-when-a-feature-first.md)
 - [0056 — Jenkins' port is written once (2026-10-28)](decisions/0056-jenkins-port-is-written-once.md)
 - [0064 — On Linux the container engine is the system's (2026-10-29)](decisions/0064-on-linux-the-container-engine-is-the-systems.md)
+- [0090 — The supervisor owns every service, and what a service downloads is pinned](decisions/0090-the-supervisor-owns-every-service.md)
 
 **CI, tests and the doctor**
 
@@ -199,6 +202,8 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0072 — A `package.json` with a `test` script is a Node test run CI runs](decisions/0072-a-packagejson-with-a-test-script-is-a-node-test-run-ci.md)
 - [0074 — Warnings go to stderr, and the doctor and the notebook filter run outside a workspace](decisions/0074-warnings-go-to-stderr-and-the-doctor-and-the-notebook.md)
 - [0085 — Rust and mixed CI stacks, and disambiguating the editor's workspace root](decisions/0085-rust-and-mixed-ci-stacks-and-disambiguating-the-editor-root.md)
+- [0092 — What each doctor check reads, and how the test report weighs a run](decisions/0092-what-each-doctor-check-reads-and-how-the-report-weighs-a-run.md)
+- [0093 — The detail of the CI template set and of the harness sets](decisions/0093-the-detail-of-the-ci-templates-and-the-harness-sets.md)
 
 **Git: pull, push and mirrors**
 
@@ -218,6 +223,7 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0026 — `--no-check` builds the wheels and checks nothing, and says so (2026-10-20)](decisions/0026-no-check-builds-the-wheels-and-checks-nothing-and-says.md)
 - [0048 — `aisland wheels prune`: old wheel versions leave the history; `reset` follows on every other clone (2026-10-27)](decisions/0048-aisland-wheels-prune-old-wheel-versions-leave.md)
 - [0049 — A project not on GitHub gets wheels that say nothing of GitHub (2026-11-03)](decisions/0049-a-project-not-on-github-gets-wheels-that-say-nothing.md)
+- [0094 — The detail of the wheels check, the completion families and the folder git aliases](decisions/0094-the-detail-of-the-wheels-check-the-completion-families-and-the-git-aliases.md)
 
 **Housekeeping and the shape of the code**
 
@@ -234,3 +240,6 @@ mechanism that is replaced gets a new record, and the old one says which superse
 - [0082 — A renamed project's old distribution is uninstalled before its new one](decisions/0082-a-renamed-projects-old-distribution-is-uninstalled-before-its-new-one.md)
 - [0083 — A root project holds the workspace's files, and nothing records the projects' commits](decisions/0083-a-root-project-holds-the-workspaces-files-and-nothing-records-the-projects-commits.md)
 - [0084 — A root repository that records nothing, and a worktree of the whole workspace](decisions/0084-a-root-repository-that-records-nothing-and-a-worktree-of-the-whole-workspace.md)
+- [0086 — Each outside thing aisland touches has one gateway module](decisions/0086-each-outside-thing-has-one-gateway-module.md)
+- [0087 — No test reaches the real workspace or its state unless it says so](decisions/0087-no-test-reaches-the-real-workspace-or-its-state.md)
+- [0089 — What a release ships, how it is published, and what the shell files guarantee](decisions/0089-what-a-release-ships-and-what-the-shell-files-guarantee.md)

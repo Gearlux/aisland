@@ -168,6 +168,34 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
   a small code snippet, is mandatory. The trigger is "why does this mechanism exist?". User-modifiable extension
   points go in the user docs with examples; the rationale goes in `architecture.md`, cross-linked. `AGENTS.md` is the
   agent rulebook; they link, never duplicate. Backfill lazily, whenever a "why" is answered.
+- **A Project's `AGENTS.md` Has Six Sections, In This Order:** it is what an agent reads before it changes the
+  project, so it says how the project is built and what must stay true — nothing else.
+    1. **What it is** — at most five lines: purpose, package, entry points, what it depends on.
+    2. **Structure** — the module map, one line per module or folder, and the docs pages by topic.
+    3. **Architecture decisions** — one line per decision that shapes the code, each linking its record in
+       `docs/architecture.md`; a project with dozens of records lists them by number under a line per topic.
+    4. **Rules** — grouped under topic headings. A rule is the invariant, at most one line of why, and its pin (the
+       test or code that holds it). A general rule covers its cases: one rule for a family of classes, never one
+       per class — its pin is then the test file, each case's detail its record.
+    5. **Standing user rulings** — decisions not to re-litigate; the only place a date appears.
+    6. **Working on it** — the commands, gates and data this project needs beyond the workspace's.
+  A section with nothing to say is left out; none is added. A workspace's `AGENTS.md` has the same shape one level
+  up: what the workspace is, the index of its projects (one line each), the decisions and rules that span projects.
+- **`AGENTS.md` Describes What Is, Never What Happened:** no list of what was built or when, no measurement, no
+  quoted request, no story of a fix, no "since", "now" or "no longer". A feature list belongs in the README, a
+  measurement or reason in a `docs/architecture.md` record, a change in the CHANGELOG, open work in `TASKS.md`. A
+  heading names a topic of the code, never a request or its date. A change that adds a rule edits the section the
+  rule belongs to — it never appends a dated paragraph — and a change that removes a mechanism removes its rules.
+- **Every Name An `AGENTS.md` Cites Exists:** a path, module, class, command, test or doc section it names is in
+  the checkout; a change that renames or removes one fixes the citation in the same commit. A rule whose pin is gone
+  is checked against the code: still true, it gets its new pin; no longer true, it is deleted.
+- **An `AGENTS.md` Past 400 Lines Is Split By Moving Reasons Out:** the detail of one mechanism moves to its
+  `docs/architecture.md` record or a `docs/<topic>.md` page, and the rule stays as one line with the link. Never
+  shorten it by dropping a rule that still holds. A mechanism with no record gets one first, holding the reasons
+  and measurements the rule carried.
+- **`TASKS.md` Holds Open Work Only:** each entry says what is missing, where (the file or command) and what done
+  looks like — no history of how it was found. Before working from an entry, check it against the code: one already
+  done or overtaken is deleted, one half done is rewritten to what is left.
 - **Docs Never Name Dependent Projects:** a project's user docs (README, `docs/*.md`, examples) never name the
   projects that depend on it — say "a consuming project", "a visual editor". Naming flows one way: a project may name
   its dependencies, never its dependents. A published project's docs carry no private or company names. Exempt:
