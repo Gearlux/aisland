@@ -188,7 +188,10 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
   rule belongs to — it never appends a dated paragraph — and a change that removes a mechanism removes its rules.
 - **Every Name An `AGENTS.md` Cites Exists:** a path, module, class, command, test or doc section it names is in
   the checkout; a change that renames or removes one fixes the citation in the same commit. A rule whose pin is gone
-  is checked against the code: still true, it gets its new pin; no longer true, it is deleted.
+  is checked against the code: still true, it gets its new pin; no longer true, it is deleted. Each project's
+  `tests/test_agents_cites.py` checks the cited files, test pins and record numbers (`§N`); a citation nothing
+  answers on purpose — a module a rule says must not exist, a file a run writes — goes in that test's `ALLOWED`
+  with its reason. A new project copies the test from another project.
 - **An `AGENTS.md` Past 400 Lines Is Split By Moving Reasons Out:** the detail of one mechanism moves to its
   `docs/architecture.md` record or a `docs/<topic>.md` page, and the rule stays as one line with the link. Never
   shorten it by dropping a rule that still holds. A mechanism with no record gets one first, holding the reasons

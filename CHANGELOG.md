@@ -38,7 +38,9 @@ next release: it reads `- Unreleased` until the release dates it.
 - **Rules for what a project's `AGENTS.md` and `TASKS.md` hold.** The harness rules give an `AGENTS.md` six
   sections in a fixed order (what the project is, its structure, its architecture decisions, its rules, the standing
   rulings, how to work on it), keep history, measurements and feature lists out of it, require every name it cites to
-  exist, and split a file past 400 lines by moving reasons to `docs/architecture.md`; a `TASKS.md` holds open work only
+  exist, and split a file past 400 lines by moving reasons to `docs/architecture.md`; a `TASKS.md` holds open work only.
+  A project's `tests/test_agents_cites.py` fails when its `AGENTS.md` cites a file, a test or a record number that
+  is not there
   ([harness](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/harness.md#agent-commands-and-rules-in-every-workspace-the-harness)).
 
 ### Changed
