@@ -395,7 +395,7 @@ def test_scaffolding_a_folder_without_pyproject_exits_1(tmp_path: Path, monkeypa
     (tmp_path / "notes").mkdir()
     result = _invoke("jenkins", "scaffold", "notes")
     assert result.exit_code == 1
-    assert "Error: pyproject.toml not found in notes" in result.stderr
+    assert "Error: neither pyproject.toml nor Cargo.toml found in notes" in result.stderr
 
 
 def test_a_jenkins_download_that_fails_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
