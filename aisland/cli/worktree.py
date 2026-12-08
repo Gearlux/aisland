@@ -5,6 +5,7 @@ stdin (:mod:`aisland.setup.claude_hooks` writes the entries).
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -18,7 +19,7 @@ from aisland.workspace.projects import get_workspace_root
 
 def _hook_input() -> Dict[str, object]:
     """The JSON object Claude Code hands a hook on stdin."""
-    text = click.get_text_stream("stdin").read()
+    text = sys.stdin.read()
     try:
         data: object = json.loads(text or "{}")
     except ValueError as exc:
