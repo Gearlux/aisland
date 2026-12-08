@@ -157,7 +157,9 @@ SOURCE = Plugin(
 
 
 def _mirror_set(root: Path, project: str, url: str, options: Dict[str, Optional[str]], machine_only: bool) -> int:
-    return mirrors.set_mirror(project, url, machine_only=machine_only, workspace_root=root)
+    given = options.get("direction")
+    direction = next((choice for choice in mirrors.DIRECTIONS if choice == given), None)
+    return mirrors.set_mirror(project, url, machine_only=machine_only, workspace_root=root, direction=direction)
 
 
 def _mirror_unset(root: Path, project: str, machine_only: bool) -> int:
@@ -166,9 +168,16 @@ def _mirror_unset(root: Path, project: str, machine_only: bool) -> int:
 
 MIRROR = Plugin(
     name="mirror",
-    summary="A second host each project is copied to (`aisland workspace mirror sync` pushes it).",
+    summary="A second host each project is copied to, or worked on too (`aisland workspace mirror sync` syncs it).",
     main=Key("mirror", "The mirror's git address (ssh or https); the primary stays the .gitmodules remote."),
-    options=(),
+    options=(
+        Key(
+            "direction",
+            "push: the mirror only receives the primary's state; two-way: each host's work reaches the other, a branch"
+            " both changed merged when it merges cleanly (default: as it is, else push).",
+            choices=mirrors.DIRECTIONS,
+        ),
+    ),
     rows=lambda root: mirrors.rows(root),
     set=_mirror_set,
     unset=_mirror_unset,

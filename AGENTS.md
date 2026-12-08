@@ -53,7 +53,7 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 - **CI, tests, doctor:** 0068 [ci-templates] · 0010 [closure] · 0012 [local-pipeline] · 0013 [stage-limits] ·
   0060 (off GitHub) · 0072 [node-tests] · 0085 (Rust) · 0093 [ci-harness-detail] · 0015 [test-stats] ·
   0047 [test-stats-switch] · 0061 [test-stats-workspace] · 0059 (parallel run) · 0014 [doctor] · 0092 [doctor-checks]
-- **Git:** 0016, 0017 [pull-all] · 0024 [mirror] · 0079 [mirror-after-prune] · 0073 (network guard)
+- **Git:** 0016, 0017 [pull-all] · 0024 [mirror] · 0095 [mirror-two-way] · 0079 [mirror-after-prune] · 0073 (network guard)
 - **Wheels:** 0019–0023, 0025, 0026 [wheels] · 0048 [wheels-prune] · 0049 [wheels-off-github] ·
   0094 [wheels-completion-aliases]
 - **Housekeeping and the shape of the code:** 0008 [clean] · 0051 [failures] · 0062 [errors-root] · 0071 [debug-log] ·
@@ -177,10 +177,14 @@ One module touches each outside thing; a new call goes through it, a module's ow
   takes the WHOLE list; CI reads the committed layer only; a choice is an extra of its project; a `manual-extras` name
   installs only when named (0040). Never fake an extra for a framework a project needs outright
   (`tests/test_selection.py`).
-- **Mirrors** [mirror]: push-only, fast-forward-only, each branch at the PRIMARY's commit; never force, delete or
-  overwrite a tag; the one exception is a ref `aisland wheels prune` rewrote, leased [mirror-after-prune]. Only a
-  remote marked `remote.mirror.aislandManaged` is changed; the listing contacts no remote. `/push-all` and `/ship`
-  call `aisland workspace mirror sync` last: change its exit status or wording with them (`tests/test_mirrors.py`).
+- **Mirrors** [mirror]: by default push-only, fast-forward-only, each branch at the PRIMARY's commit; never force,
+  delete or overwrite a tag; the one exception is a ref `aisland wheels prune` rewrote, leased [mirror-after-prune].
+  A `two-way` mirror [mirror-two-way] also carries the mirror's branches and tags to the primary and merges a branch
+  both hosts moved only from the commits (`git merge-tree`, never the checkout), refusing a conflict; the primary is
+  pushed first and atomically, the mirror not at all when it refuses; pre-prune history never reaches the primary.
+  Only a remote marked `remote.mirror.aislandManaged` is changed; the listing contacts no remote. `/push-all` and
+  `/ship` call `aisland workspace mirror sync` last, `/pull-all` calls `… sync --two-way` first: change its exit
+  status or wording with them (`tests/test_mirrors.py`).
 
 ### What the projects declare [declarations]
 

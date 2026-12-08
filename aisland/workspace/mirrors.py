@@ -44,15 +44,38 @@ whose credentials are missing fails the sync with git's message instead of stall
 password prompt.
 
 Only submodules are mirrored; the root repository is not.
+
+**Two-way.** A project whose ``mirror-direction`` is ``two-way`` (both layers, like the URL; ``push`` is the default)
+is worked on at both hosts, and its sync carries each host's work to the other. The primary keeps its place: it is
+still what ``git pull-all`` fetches and ``git push-all`` pushes; the sync is what brings the mirror's commits into it.
+
+=================================================== ==========================================
+a branch …                                          two-way sync
+=================================================== ==========================================
+is on one host only                                 pushed to the other (new branch)
+is the same on both                                 in sync
+is behind on one host                               pushed there, fast-forward
+has new commits on both hosts (diverged)            merged, when the two merge without a conflict;
+                                                    the merge commit pushed to both
+… and they conflict                                 REFUSED, naming the merge to run here
+=================================================== ==========================================
+
+Every branch either host has is carried (``dev/main`` and ``main`` first), and the local branches are listed as in a
+one-way sync. The merge is built from the hosts' commits alone (``git merge-tree``, ``git commit-tree``): the checkout's
+work tree, index and branches are never touched, and the merge commit has the primary's commit as its first parent.
+The primary is pushed first and atomically; when that push is refused (someone pushed meanwhile) nothing goes to the
+mirror, and the next sync starts over. A tag on one host only is pushed to the other; a tag that differs is refused,
+never overwritten. Nothing is ever forced or deleted on either host, and a mirror's commit on the history a wheels
+prune rewrote never reaches the primary.
 """
 
 from __future__ import annotations
 
 import re
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Tuple, get_args
 from urllib.parse import urlparse
 
 from aisland import console, failures, gitcmd, machine_config
@@ -65,6 +88,18 @@ from aisland.workspace.prune_record import PRUNE_REF, Prune
 #: The project's setting this module owns in its ``[project."<name>"]`` table of ``workspace.toml``, and the last part
 #: of this machine's ``aisland.mirror.<project>.mirror``.
 MIRROR_KEY = "mirror"
+
+#: The project's setting that says which way its sync carries commits, beside :data:`MIRROR_KEY` (and the last part of
+#: this machine's ``aisland.mirror.<project>.mirror-direction``).
+DIRECTION_KEY = "mirror-direction"
+
+#: ``push``: the mirror only receives the primary's state. ``two-way``: each host's work reaches the other.
+Direction = Literal["push", "two-way"]
+DIRECTIONS: Tuple[Direction, ...] = get_args(Direction)
+DEFAULT_DIRECTION: Direction = "push"
+
+#: How a message draws each direction between a project and its mirror.
+_ARROWS: Dict[Direction, str] = {"push": "→", "two-way": "⇄"}
 
 #: The name of the remote that carries the mirror inside a submodule's checkout.
 MIRROR_REMOTE = "mirror"
@@ -79,8 +114,11 @@ MIRRORED_BRANCHES: Tuple[str, ...] = ("dev/main", "main")
 #: Marks a ``mirror`` remote as aisland's own, so nothing else's is ever removed.
 _MANAGED_KEY = f"remote.{MIRROR_REMOTE}.aislandManaged"
 
-#: What happened to one branch (or to the tags) in a sync. ``to push`` is a dry run's answer.
-RefOutcome = Literal["pushed", "to push", "in sync", "refused", "absent"]
+#: What happened to one branch (or to the tags) in a sync. ``to push`` and ``to merge`` are a dry run's answers.
+RefOutcome = Literal["pushed", "to push", "merged", "to merge", "in sync", "refused", "absent"]
+
+#: Which host a two-way sync sent a branch to; empty in a one-way sync, where it is always the mirror.
+Target = Literal["", "mirror", "primary", "both"]
 
 #: The project's overall result: ``refused`` when any ref was, ``failed`` when git was.
 SyncState = Literal["synced", "refused", "skipped", "failed"]
@@ -96,12 +134,14 @@ class RefResult:
         count: Commits pushed (a branch behind), tags pushed — or, refused, the tags that differ; ``0`` for a new
             branch.
         detail: The tags concerned, or the refusal and its remedy.
+        to: The host a two-way sync sent the branch to (``both`` for a merge); empty in a one-way sync.
     """
 
     ref: str
     outcome: RefOutcome
     count: int = 0
     detail: str = ""
+    to: Target = ""
 
 
 @dataclass(frozen=True)
@@ -113,6 +153,7 @@ class ProjectSync:
     state: SyncState
     refs: Tuple[RefResult, ...] = field(default_factory=tuple)
     note: str = ""
+    direction: Direction = DEFAULT_DIRECTION
 
 
 # --- committed layer: each project's `mirror` in <workspace>/workspace.toml -----------------
@@ -132,17 +173,55 @@ def read_committed_mirrors(workspace_root: Path) -> Dict[str, str]:
     return result
 
 
-def write_committed_mirrors(workspace_root: Path, mirrors: Dict[str, str]) -> Path:
-    """Set each project's ``mirror`` in ``workspace.toml`` to ``mirrors``, leaving every other setting alone."""
-    values = {project: {MIRROR_KEY: url} for project, url in mirrors.items()}
-    return workspace_file.set_settings(workspace_root, (MIRROR_KEY,), values)
+def read_committed_directions(workspace_root: Path) -> Dict[str, Direction]:
+    """``{project: direction}`` for each project whose table names one; a value that is none of :data:`DIRECTIONS`
+    is warned about, naming its line, and read as the default."""
+    result: Dict[str, Direction] = {}
+    for name, project in workspace_file.load(workspace_root).projects.items():
+        value = project.others.get(DIRECTION_KEY)
+        if value is None:
+            continue
+        direction = _direction(value)
+        if direction is None:
+            choices = " or ".join(DIRECTIONS)
+            failures.warn(
+                f"  - Warning: {project.where}: project {name!r} has a {DIRECTION_KEY} that is not {choices}; "
+                f"read as {DEFAULT_DIRECTION}"
+            )
+            continue
+        result[name] = direction
+    return result
+
+
+def _direction(value: object) -> Optional[Direction]:
+    """``value`` as a :data:`Direction`, or ``None`` when it is none."""
+    for direction in DIRECTIONS:
+        if value == direction:
+            return direction
+    return None
+
+
+def write_committed_mirrors(
+    workspace_root: Path, mirrors: Dict[str, str], directions: Optional[Dict[str, Direction]] = None
+) -> Path:
+    """Set each project's ``mirror`` (and ``mirror-direction``) in ``workspace.toml``, leaving every other setting
+    alone. ``directions`` ``None`` keeps each direction the file has; the default direction is never written."""
+    if directions is None:
+        directions = read_committed_directions(workspace_root)
+    values: Dict[str, Dict[str, str]] = {}
+    for project, url in mirrors.items():
+        values[project] = {MIRROR_KEY: url}
+        direction = directions.get(project, DEFAULT_DIRECTION)
+        if direction != DEFAULT_DIRECTION:
+            values[project][DIRECTION_KEY] = direction
+    return workspace_file.set_settings(workspace_root, (MIRROR_KEY, DIRECTION_KEY), values)
 
 
 # --- per-machine layer: .git/config aisland.mirror.<project>.mirror ---------------------------
 
 
-def _override_key(project: str) -> str:
-    return f"aisland.mirror.{project}.{MIRROR_KEY}"
+def _override_key(project: str, key: str = MIRROR_KEY) -> str:
+    return f"aisland.mirror.{project}.{key}"
 
 
 def local_override(workspace_root: Path, project: str) -> Optional[str]:
@@ -169,6 +248,28 @@ def effective_mirror(workspace_root: Path, project: str, committed: Optional[Dic
     if committed is None:
         committed = read_committed_mirrors(workspace_root)
     return committed.get(project)
+
+
+def local_direction(workspace_root: Path, project: str) -> Optional[Direction]:
+    """This machine's direction for ``project``, or ``None`` when it follows the committed one."""
+    return _direction(machine_config.get(workspace_root, _override_key(project, DIRECTION_KEY)))
+
+
+def set_local_direction(workspace_root: Path, project: str, direction: Optional[Direction]) -> None:
+    """Record (or clear, when ``direction`` is ``None``) this machine's direction. Never committed."""
+    machine_config.put(workspace_root, _override_key(project, DIRECTION_KEY), direction)
+
+
+def effective_direction(
+    workspace_root: Path, project: str, committed: Optional[Dict[str, Direction]] = None
+) -> Direction:
+    """The direction that governs THIS machine: the override, else the committed one, else ``push``."""
+    override = local_direction(workspace_root, project)
+    if override is not None:
+        return override
+    if committed is None:
+        committed = read_committed_directions(workspace_root)
+    return committed.get(project, DEFAULT_DIRECTION)
 
 
 def mirrored_projects(workspace_root: Path) -> List[str]:
@@ -312,8 +413,12 @@ def set_mirror(
     url: str,
     machine_only: bool = False,
     workspace_root: Optional[Path] = None,
+    direction: Optional[Direction] = None,
 ) -> int:
     """Record ``url`` as ``project``'s mirror and add the remote. Returns an exit code.
+
+    ``direction`` is written to the same layer as the URL; ``None`` leaves that layer's direction as it is, so a new
+    URL never turns a two-way mirror into a one-way one.
 
     Refused, with nothing recorded: a name that is not a submodule, the primary itself, and a
     checkout that already has a ``mirror`` remote of its own (taking it over would point that
@@ -348,23 +453,36 @@ def set_mirror(
 
     if machine_only:
         set_local_override(root, project, url)
+        if direction is not None:
+            set_local_direction(root, project, direction)
         where = f"recorded for this machine only (.git/config {_override_key(project)})"
     else:
         committed = read_committed_mirrors(root)
         committed[project] = url
-        write_committed_mirrors(root, committed)
+        directions = read_committed_directions(root)
+        if direction is not None:
+            directions[project] = direction
+        write_committed_mirrors(root, committed, directions)
         where = f"recorded in {workspace_file.FILE_NAME} (commit it)"
     apply_mirror(root, project)
 
-    console.echo(f"==> {project}: mirror → {url}")
+    effective = effective_direction(root, project)
+    console.echo(f"==> {project}: mirror {_ARROWS[effective]} {url} ({effective})")
     remote = f"remote `{MIRROR_REMOTE}` added to {rel}" if _has_checkout(path) else "no checkout yet"
     console.echo(f"    {where}; {remote}")
-    branches = ", ".join(MIRRORED_BRANCHES)
-    console.echo(
-        f"    Note: each sync copies {project}'s {branches}, every other branch checked out here and tags from {host_of(primary)} to {host_of(url)}"
-        " — make sure its code may live there."
-    )
-    console.echo(f"    Push to it with: aisland workspace mirror sync {project}")
+    primary_host, mirror_host = host_of(primary), host_of(url)
+    if effective == "two-way":
+        console.echo(
+            f"    Note: each sync carries every branch and tag of {project} both ways between {primary_host} and "
+            f"{mirror_host}, merging a branch both changed when it merges cleanly — make sure its code may live there."
+        )
+    else:
+        branches = ", ".join(MIRRORED_BRANCHES)
+        console.echo(
+            f"    Note: each sync copies {project}'s {branches}, every other branch checked out here and tags from "
+            f"{primary_host} to {mirror_host} — make sure its code may live there."
+        )
+    console.echo(f"    Sync it with: aisland workspace mirror sync {project}")
     return 0
 
 
@@ -373,10 +491,13 @@ def unset_mirror(project: str, machine_only: bool = False, workspace_root: Optio
     root = workspace_root or get_workspace_root()
     if machine_only:
         set_local_override(root, project, None)
+        set_local_direction(root, project, None)
     else:
         committed = read_committed_mirrors(root)
-        if committed.pop(project, None) is not None:
-            write_committed_mirrors(root, committed)
+        directions = read_committed_directions(root)
+        had_direction = directions.pop(project, None) is not None
+        if committed.pop(project, None) is not None or had_direction:
+            write_committed_mirrors(root, committed, directions)
     apply_mirror(root, project)
     url = effective_mirror(root, project)
     if url:
@@ -426,11 +547,19 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _branches(path: Path) -> List[str]:
-    """The branches a sync copies: ``MIRRORED_BRANCHES``, then every other local branch by name."""
+def _heads(refs: Dict[str, str]) -> set[str]:
+    """The branch names among ``refs`` (``refs/heads/<name>``)."""
+    return {ref[len("refs/heads/") :] for ref in refs if ref.startswith("refs/heads/")}
+
+
+def _branches(path: Path, *hosts: Dict[str, str]) -> List[str]:
+    """The branches a sync copies: ``MIRRORED_BRANCHES``, then every other local branch — and every branch of each
+    of ``hosts`` (a two-way sync's) — by name."""
     listing = _git_out(path, "for-each-ref", "--format=%(refname)", "refs/heads/")
-    local = {ref[len("refs/heads/") :] for ref in listing.splitlines() if ref}
-    return list(MIRRORED_BRANCHES) + sorted(local - set(MIRRORED_BRANCHES))
+    names = {ref[len("refs/heads/") :] for ref in listing.splitlines() if ref}
+    for refs in hosts:
+        names |= _heads(refs)
+    return list(MIRRORED_BRANCHES) + sorted(names - set(MIRRORED_BRANCHES))
 
 
 def _branch_result(
@@ -542,26 +671,173 @@ def _record_result(
     return RefResult("prune record", pushed, detail=_PRUNED), f"{primary}:{PRUNE_REF}", _lease(PRUNE_REF, mirror)
 
 
+@dataclass
+class _Plan:
+    """What a sync pushes: the refspecs for each host, and the leases of the mirror's refs a wheels prune moved."""
+
+    primary: List[str] = field(default_factory=list)
+    mirror: List[str] = field(default_factory=list)
+    leases: List[str] = field(default_factory=list)
+
+    def add_mirror(self, spec: Optional[str], lease: Optional[str]) -> None:
+        self.mirror += [spec] if spec else []
+        self.leases += [lease] if lease else []
+
+
+@dataclass(frozen=True)
+class _Merge:
+    """A two-way merge of a branch both hosts moved: its commit (``None`` on a dry run), or why there is none — the
+    files that conflict, or git's message."""
+
+    commit: Optional[str] = None
+    conflicts: Tuple[str, ...] = ()
+    error: str = ""
+
+
+def _merge(path: Path, branch: str, primary: str, mirror: str, url: str, push: bool) -> _Merge:
+    """Merge the mirror's ``branch`` into the primary's from the commits alone (``git merge-tree``): the checkout's
+    work tree, index and branches are never touched. The commit has the primary's commit as its first parent."""
+    res = _git(path, "merge-tree", "--write-tree", "--name-only", "--no-messages", primary, mirror)
+    lines = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+    if res.returncode == 1:
+        return _Merge(conflicts=tuple(lines[1:]))
+    if res.returncode != 0 or not lines:
+        return _Merge(error=_last_line(res))
+    if not push:
+        return _Merge()
+    message = f"Merge {MIRROR_REMOTE}/{branch} ({host_of(url)}) into {branch}"
+    made = _git(path, "commit-tree", lines[0], "-p", primary, "-p", mirror, "-m", message)
+    if made.returncode != 0:
+        return _Merge(error=_last_line(made))
+    return _Merge(commit=made.stdout.strip())
+
+
+def _two_way_branch_result(
+    path: Path,
+    rel: str,
+    url: str,
+    branch: str,
+    primary: Optional[str],
+    mirror: Optional[str],
+    push: bool,
+    rewritten: Dict[str, str],
+    primary_tips: List[str],
+) -> Tuple[RefResult, _Plan]:
+    """The branch's outcome in a two-way sync and what it pushes to each host.
+
+    The mirror's commits reach the primary unless they sit on the history a wheels prune rewrote — there, and wherever
+    only the mirror is behind, the one-way answer stands (:func:`_branch_result`)."""
+    plan = _Plan()
+    pushed: RefOutcome = "pushed" if push else "to push"
+    ref = f"refs/heads/{branch}"
+    if primary is None and mirror is None:
+        return RefResult(branch, "absent", detail="on neither host"), plan
+    if mirror is None:
+        assert primary is not None
+        plan.add_mirror(f"{primary}:{ref}", None)
+        return RefResult(branch, pushed, detail="new branch", to="mirror"), plan
+    if primary is None:
+        own = [mirror] if mirror in rewritten else _git_out(path, "rev-list", mirror, "--not", *primary_tips).split()
+        if any(commit in rewritten for commit in own):
+            detail = f"the mirror's {branch} is on the history before a wheels prune; it never reaches the primary"
+            return RefResult(branch, "refused", detail=detail), plan
+        plan.primary.append(f"{mirror}:{ref}")
+        return RefResult(branch, pushed, detail="new branch", to="primary"), plan
+    from_mirror = [] if mirror in rewritten else _git_out(path, "rev-list", f"{primary}..{mirror}").split()
+    if mirror == primary or mirror in rewritten or not from_mirror or any(c in rewritten for c in from_mirror):
+        result, spec, lease = _branch_result(path, rel, branch, primary, mirror, push, rewritten)
+        plan.add_mirror(spec, lease)
+        return replace(result, to="mirror" if spec else ""), plan
+    from_primary = int(_git_out(path, "rev-list", "--count", f"{mirror}..{primary}") or "0")
+    if not from_primary:
+        plan.primary.append(f"{mirror}:{ref}")
+        return RefResult(branch, pushed, count=len(from_mirror), to="primary"), plan
+    merge = _merge(path, branch, primary, mirror, url, push)
+    if merge.conflicts or merge.error:
+        why = f"they conflict in {', '.join(merge.conflicts)}" if merge.conflicts else f"git: {merge.error}"
+        detail = (
+            f"both hosts have new commits ({from_primary} on the primary, {len(from_mirror)} on the mirror) and {why}\n"
+            f"merge them here: git -C {rel} fetch {MIRROR_REMOTE} && git -C {rel} merge {MIRROR_REMOTE}/{branch}; "
+            f"push the merge to the primary, then sync again"
+        )
+        return RefResult(branch, "refused", detail=detail), plan
+    if merge.commit is not None:
+        plan.primary.append(f"{merge.commit}:{ref}")
+        plan.add_mirror(f"{merge.commit}:{ref}", None)
+    detail = f"{from_primary} from the primary, {len(from_mirror)} from the mirror"
+    outcome: RefOutcome = "merged" if push else "to merge"
+    return RefResult(branch, outcome, count=from_primary + len(from_mirror), detail=detail, to="both"), plan
+
+
+def _tag_names(refs: List[str]) -> str:
+    return ", ".join(tag[len("refs/tags/") :] for tag in refs)
+
+
+def _two_way_tags_result(
+    primary: Dict[str, str],
+    mirror: Dict[str, str],
+    push: bool,
+    rewritten: Dict[str, str],
+    commits: Tuple[Dict[str, str], Dict[str, str]],
+) -> Tuple[RefResult, _Plan]:
+    """The tags' outcome in a two-way sync: the one-way answer toward the mirror (:func:`_tags_result`), and each tag
+    only the mirror has pushed to the primary — unless its commit is one a wheels prune rewrote."""
+    plan = _Plan()
+    down, specs, leases = _tags_result(primary, mirror, push, rewritten, commits)
+    plan.mirror, plan.leases = specs, leases
+    _, mirror_commits = commits
+    only = sorted(tag for tag in mirror if tag not in primary)
+    old = [tag for tag in only if mirror_commits.get(tag, mirror[tag]) in rewritten]
+    up = [tag for tag in only if tag not in old]
+    plan.primary = [f"{mirror[tag]}:{tag}" for tag in up]
+    word: RefOutcome = "pushed" if push else "to push"
+    refused = down.outcome == "refused" or bool(old)
+    parts: List[str] = []
+    if down.outcome == "refused":
+        parts.append(down.detail)
+    elif down.outcome != "in sync":
+        parts.append(f"{down.detail} to the mirror")
+    if up:
+        parts.append(f"{word + ' ' if refused else ''}{_tag_names(up)} to the primary")
+    if old:
+        parts.append(f"{_tag_names(old)} on the history before a wheels prune, never copied to the primary")
+    if refused:
+        count = (down.count if down.outcome == "refused" else 0) + len(old)
+        return RefResult("tags", "refused", count=count, detail="; ".join(parts)), plan
+    if parts:
+        count = (down.count if down.outcome != "in sync" else 0) + len(up)
+        return RefResult("tags", word, count=count, detail="; ".join(parts), to="both"), plan
+    return RefResult("tags", "in sync"), plan
+
+
 def sync_project(workspace_root: Path, project: str, push: bool = True) -> ProjectSync:
-    """Copy the primary's branches and tags of ``project`` to its mirror (``push=False``: plan only)."""
+    """Copy the primary's branches and tags of ``project`` to its mirror — and, two-way, the mirror's to the primary
+    (``push=False``: plan only)."""
     url = effective_mirror(workspace_root, project) or ""
+    direction = effective_direction(workspace_root, project)
     rel = _submodules(workspace_root).get(project, project)
     path = workspace_root / rel
     if not url:
-        return ProjectSync(project, url, "skipped", note="no mirror configured")
+        return ProjectSync(project, url, "skipped", note="no mirror configured", direction=direction)
     if not _has_checkout(path):
-        return ProjectSync(project, url, "skipped", note="no checkout here (its source is github or pypi)")
+        note = "no checkout here (its source is github or pypi)"
+        return ProjectSync(project, url, "skipped", note=note, direction=direction)
+
+    def failed(note: str, refs: Tuple[RefResult, ...] = ()) -> ProjectSync:
+        return ProjectSync(project, url, "failed", refs, note=note, direction=direction)
+
     foreign = _foreign_remote(path, url)
     if foreign:
-        return ProjectSync(project, url, "failed", note=f"a remote `{MIRROR_REMOTE}` aisland did not create: {foreign}")
+        return failed(f"a remote `{MIRROR_REMOTE}` aisland did not create: {foreign}")
     _ensure_remote(path, url)
 
     primary_refs, primary_commits, error = _ls_remote(path, PRIMARY_REMOTE)
     if primary_refs is None:
-        return ProjectSync(project, url, "failed", note=f"the primary: {error}")
+        return failed(f"the primary: {error}")
     mirror_refs, mirror_commits, error = _ls_remote(path, MIRROR_REMOTE)
     if mirror_refs is None:
-        return ProjectSync(project, url, "failed", note=f"the mirror: {error}")
+        return failed(f"the mirror: {error}")
+    two_way = direction == "two-way"
 
     # The objects the comparison and the push need, fetched by id: the primary's tips, tags and wheels-prune record
     # (a local checkout may lack a tag or a commit another machine pushed).
@@ -569,16 +845,16 @@ def sync_project(workspace_root: Path, project: str, push: bool = True) -> Proje
     if missing:
         res = _git(path, "fetch", "--quiet", "--no-tags", PRIMARY_REMOTE, *missing, network=True)
         if res.returncode != 0:
-            return ProjectSync(project, url, "failed", note=f"the primary: {_last_line(res)}")
+            return failed(f"the primary: {_last_line(res)}")
     # The primary's prunes: a mirror's ref at a commit one rewrote is the primary's old history, sent the new one.
     try:
         chain = prune_record.prunes(path, primary_refs[PRUNE_REF]) if PRUNE_REF in primary_refs else []
     except AislandError as unreadable:
-        return ProjectSync(project, url, "failed", note=f"the primary's wheels-prune record: {unreadable.message}")
+        return failed(f"the primary's wheels-prune record: {unreadable.message}")
     rewritten = prune_record.compose(chain)
     # The mirror's branches a sync compares into refs/remotes/mirror/*, which the refusal's merge command names — but
     # never one on the history a prune rewrote, which would bring the stripped wheels back into this clone.
-    branches = _branches(path)
+    branches = _branches(path, primary_refs, mirror_refs) if two_way else _branches(path)
     compared = [
         f"+refs/heads/{branch}:refs/remotes/{MIRROR_REMOTE}/{branch}"
         for branch in branches
@@ -587,48 +863,83 @@ def sync_project(workspace_root: Path, project: str, push: bool = True) -> Proje
     if compared:
         res = _git(path, "fetch", "--quiet", "--no-tags", MIRROR_REMOTE, *compared, network=True)
         if res.returncode != 0:
-            return ProjectSync(project, url, "failed", note=f"the mirror: {_last_line(res)}")
-
-    results: List[RefResult] = []
-    specs: List[str] = []
-    leases: List[str] = []
-    for branch in branches:
-        ref = f"refs/heads/{branch}"
-        result, spec, lease = _branch_result(
-            path, rel, branch, primary_refs.get(ref), mirror_refs.get(ref), push, rewritten
-        )
-        results.append(result)
-        specs += [spec] if spec else []
-        leases += [lease] if lease else []
+            return failed(f"the mirror: {_last_line(res)}")
     primary_tags = {ref: sha for ref, sha in primary_refs.items() if ref.startswith("refs/tags/")}
     mirror_tags = {ref: sha for ref, sha in mirror_refs.items() if ref.startswith("refs/tags/")}
-    tags, tag_specs, tag_leases = _tags_result(
-        primary_tags, mirror_tags, push, rewritten, (primary_commits, mirror_commits)
-    )
+    if two_way:
+        # The tags only the mirror has, which a two-way sync pushes to the primary, fetched by id.
+        wanted = [sha for tag, sha in mirror_tags.items() if tag not in primary_tags and sha not in rewritten]
+        missing = _missing_objects(path, wanted)
+        if missing:
+            res = _git(path, "fetch", "--quiet", "--no-tags", MIRROR_REMOTE, *missing, network=True)
+            if res.returncode != 0:
+                return failed(f"the mirror: {_last_line(res)}")
+
+    results: List[RefResult] = []
+    plan = _Plan()
+    primary_tips = [sha for ref, sha in primary_refs.items() if ref.startswith("refs/heads/")]
+    for branch in branches:
+        ref = f"refs/heads/{branch}"
+        if two_way:
+            result, step = _two_way_branch_result(
+                path, rel, url, branch, primary_refs.get(ref), mirror_refs.get(ref), push, rewritten, primary_tips
+            )
+            plan.primary += step.primary
+            plan.mirror += step.mirror
+            plan.leases += step.leases
+        else:
+            result, spec, lease = _branch_result(
+                path, rel, branch, primary_refs.get(ref), mirror_refs.get(ref), push, rewritten
+            )
+            plan.add_mirror(spec, lease)
+        results.append(result)
+    if two_way:
+        tags, step = _two_way_tags_result(primary_tags, mirror_tags, push, rewritten, (primary_commits, mirror_commits))
+        plan.primary += step.primary
+        plan.mirror += step.mirror
+        plan.leases += step.leases
+    else:
+        tags, tag_specs, tag_leases = _tags_result(
+            primary_tags, mirror_tags, push, rewritten, (primary_commits, mirror_commits)
+        )
+        plan.mirror += tag_specs
+        plan.leases += tag_leases
     results.append(tags)
-    specs.extend(tag_specs)
-    leases.extend(tag_leases)
     record, record_spec, record_lease = _record_result(
         primary_refs.get(PRUNE_REF), mirror_refs.get(PRUNE_REF), chain, push
     )
     if record is not None:
         results.append(record)
-        specs += [record_spec] if record_spec else []
-        leases += [record_lease] if record_lease else []
+        plan.add_mirror(record_spec, record_lease)
 
-    if push and specs:
-        # A lease is no `+`: a `+` refspec overrides it. Only what a prune rewrote carries one.
-        res = _git(path, "push", "--quiet", *leases, MIRROR_REMOTE, *specs, network=True)
+    if push and plan.primary:
+        # The primary first, all or nothing: refused (someone pushed meanwhile), the mirror gets nothing either, so a
+        # merge commit never reaches the mirror alone; the next sync starts over from both hosts' new state.
+        res = _git(path, "push", "--quiet", "--atomic", PRIMARY_REMOTE, *plan.primary, network=True)
         if res.returncode != 0:
-            return ProjectSync(project, url, "failed", tuple(results), note=f"the push: {_last_line(res)}")
+            return failed(f"the push to the primary: {_last_line(res)} — nothing pushed to the mirror", tuple(results))
+    if push and plan.mirror:
+        # A lease is no `+`: a `+` refspec overrides it. Only what a prune rewrote carries one.
+        res = _git(path, "push", "--quiet", *plan.leases, MIRROR_REMOTE, *plan.mirror, network=True)
+        if res.returncode != 0:
+            return failed(f"the push: {_last_line(res)}", tuple(results))
     state: SyncState = "refused" if any(r.outcome == "refused" for r in results) else "synced"
-    return ProjectSync(project, url, state, tuple(results))
+    return ProjectSync(project, url, state, tuple(results), direction=direction)
 
 
-def sync(project: Optional[str] = None, workspace_root: Optional[Path] = None, push: bool = True) -> List[ProjectSync]:
-    """Sync one project, or every project with a mirror. A project without one is never contacted."""
+def sync(
+    project: Optional[str] = None,
+    workspace_root: Optional[Path] = None,
+    push: bool = True,
+    two_way_only: bool = False,
+) -> List[ProjectSync]:
+    """Sync one project, or every project with a mirror (``two_way_only``: every two-way one). A project without one
+    is never contacted."""
     root = workspace_root or get_workspace_root()
     projects = [project] if project else mirrored_projects(root)
+    if two_way_only and not project:
+        committed = read_committed_directions(root)
+        projects = [name for name in projects if effective_direction(root, name, committed) == "two-way"]
     return [sync_project(root, name, push=push) for name in projects]
 
 
@@ -642,11 +953,15 @@ def _sync_line(result: RefResult, width: int = 10) -> str:
         text = f"REFUSED: {first}" + "".join(f"\n{'':{width + 4}}{line}" for line in rest)
     elif result.ref == "tags" and result.outcome in ("pushed", "to push"):
         text = f"{result.outcome} {result.detail}"
+    elif result.outcome in ("merged", "to merge"):
+        pushed = ", pushed to both" if result.outcome == "merged" else ""
+        text = f"{result.outcome} ({result.detail}){pushed}"
     elif result.outcome in ("pushed", "to push"):
         how = result.detail if result.detail in ("new branch", _PRUNED) else _plural(result.count, "commit")
-        text = f"{result.outcome} ({how})"
+        where = f" to the {result.to}" if result.to in ("mirror", "primary") else ""
+        text = f"{result.outcome}{where} ({how})"
     elif result.outcome == "absent":
-        text = "not on the primary"
+        text = result.detail or "not on the primary"
     else:
         text = result.outcome
     return f"    {result.ref:<{width}}{text}"
@@ -671,15 +986,18 @@ def _state_word(result: RefResult) -> str:
     return f"{result.ref} in sync"
 
 
-def run_sync(project: Optional[str] = None, push: bool = True) -> int:
-    """``aisland workspace mirror sync``: push and report (``push=False``, ``--dry-run``: what it would push). Exit 1
-    when anything was refused or failed."""
-    results = sync(project, push=push)
+def run_sync(project: Optional[str] = None, push: bool = True, two_way_only: bool = False) -> int:
+    """``aisland workspace mirror sync``: push and report (``push=False``, ``--dry-run``: what it would push;
+    ``two_way_only``, ``--two-way``: only the two-way mirrors). Exit 1 when anything was refused or failed."""
+    results = sync(project, push=push, two_way_only=two_way_only)
     if not results:
-        console.echo("No mirrors configured. Set one with: aisland workspace configure mirror set <project> <url>")
+        if two_way_only:
+            console.echo("No two-way mirrors configured.")
+        else:
+            console.echo("No mirrors configured. Set one with: aisland workspace configure mirror set <project> <url>")
         return 0
     for result in results:
-        console.echo(f"==> {result.project} → {result.url}")
+        console.echo(f"==> {result.project} {_ARROWS[result.direction]} {result.url}")
         if result.state == "skipped":
             console.echo(f"    skipped: {result.note}")
             continue
@@ -711,11 +1029,13 @@ def rows(workspace_root: Path) -> List[Dict[str, str]]:
     read from the configuration alone — no remote is contacted and nothing is written. What a sync would push is
     ``aisland workspace mirror sync --dry-run``."""
     committed = read_committed_mirrors(workspace_root)
+    directions = read_committed_directions(workspace_root)
     return [
         {
             "project": project,
             "committed": committed.get(project, "-"),
             "override": local_override(workspace_root, project) or "-",
+            "direction": effective_direction(workspace_root, project, directions),
             "state": _remote_word(workspace_root, project, effective_mirror(workspace_root, project, committed)),
         }
         for project in mirrored_projects(workspace_root)

@@ -126,16 +126,16 @@ This machine's own choice goes to `.git/config`, one key each: `aisland.source.l
 
 A submodule can be kept on a second host — a GitHub repository and a Bitbucket one, say. The
 remote `.gitmodules` names stays the **primary**: you clone, pull and push it as usual.
-The **mirror** only receives a copy.
+The **mirror** only receives a copy — or, set `two-way`, is worked on too (see [Two-way mirrors](#two-way-mirrors)).
 
 ```bash
 aisland workspace configure mirror set tools git@github.com:Org/tools.git
 ```
 ```
-==> tools: mirror → git@github.com:Org/tools.git
+==> tools: mirror → git@github.com:Org/tools.git (push)
     recorded in workspace.toml (commit it); remote `mirror` added to tools
     Note: each sync copies tools' dev/main, main, every other branch checked out here and tags from bitbucket.example.com to github.com — make sure its code may live there.
-    Push to it with: aisland workspace mirror sync tools
+    Sync it with: aisland workspace mirror sync tools
 ```
 
 `aisland workspace mirror sync` pushes `dev/main`, `main`, every other branch the project's checkout has, and
@@ -158,12 +158,16 @@ $ aisland workspace mirror sync
 | --- | --- |
 | `aisland workspace configure mirror` | each mirror, its committed URL, this machine's override and the checkout's `mirror` remote (`remote set`, `remote not added yet`) — read from the configuration, no host contacted |
 | `aisland workspace configure mirror set <project> <url>` | record the mirror as the project's `mirror` in `workspace.toml` and add the remote `mirror` to the checkout |
+| `aisland workspace configure mirror set <project> <url> --direction two-way` | the same, and each host's work reaches the other (`mirror-direction = "two-way"`); `--direction push` goes back to a copy. Without `--direction` the direction stays as it is |
 | `aisland workspace configure mirror set <project> <url> --machine-only` | this machine only (`.git/config aisland.mirror.<project>.mirror`); nothing committed |
 | `aisland workspace configure mirror unset <project> [--machine-only]` | drop the mirror (or only the override) and the remote aisland added; the mirror host is not touched |
 | `aisland workspace mirror sync [<project>]` | push; exit 1 when anything was refused or a host could not be reached |
 | `aisland workspace mirror sync --dry-run [<project>]` | fetch and show what a sync would push (`dev/main to push (3 commits)`); push nothing |
+| `aisland workspace mirror sync --two-way` | only the two-way mirrors (what `/pull-all` runs first) |
 
-**What a sync never does.** It never forces and never deletes:
+The listing's `DIRECTION` column says which way each mirror goes on this machine.
+
+**What a sync never does.** It never forces and never deletes. In a one-way sync:
 
 - a branch the mirror has commits on that the primary does not (someone pushed to the mirror) is
   **refused**, naming the commit and the merge that brings it to the primary:
@@ -194,7 +198,50 @@ their commits onto the primary's rewritten branch (`git -C app cherry-pick <old>
 bring the stripped wheels back.
 
 **What is copied is the primary, not your checkout.** A commit you have not pushed to the primary
-does not reach the mirror either, so the two hosts can only differ by the mirror being behind.
+does not reach the mirror either, so in a one-way sync the two hosts can only differ by the mirror being behind.
+
+### Two-way mirrors
+
+When other people work on the mirror's host too, set the mirror `two-way`:
+
+```bash
+aisland workspace configure mirror set tools https://bitbucket.example.com/scm/team/tools.git --direction two-way
+```
+
+The primary keeps its place — `git pull-all` fetches it and `git push-all` pushes to it — and the sync carries each
+host's work to the other, for every branch either host has (`dev/main` and `main` first):
+
+| a branch … | two-way sync |
+| --- | --- |
+| is on one host only | pushed to the other (new branch) |
+| is behind on one host | pushed there, fast-forward |
+| has new commits on both hosts | merged, when they merge without a conflict; the merge commit is pushed to both |
+| … and they conflict | REFUSED, naming the merge to run in the checkout |
+
+```
+$ aisland workspace mirror sync
+==> tools ⇄ https://bitbucket.example.com/scm/team/tools.git
+    dev/main      merged (2 from the primary, 1 from the mirror), pushed to both
+    main          in sync
+    feature/csv   pushed to the primary (new branch)
+    dev/parser    pushed to the mirror (1 commit)
+    tags          pushed v0.5.0 to the mirror; v0.5.1 to the primary
+```
+
+The merge is built from the two hosts' commits alone (`git merge-tree`), so the checkout — its files, its index, its
+branches — is never touched; the merge commit has the primary's commit as its first parent and is written with your
+git identity. When the two sides conflict, nothing is pushed to either host for that branch:
+
+```
+    dev/main  REFUSED: both hosts have new commits (1 on the primary, 1 on the mirror) and they conflict in parser.py
+              merge them here: git -C tools fetch mirror && git -C tools merge mirror/dev/main; push the merge to the primary, then sync again
+```
+
+The primary is pushed first, all or nothing; when it refuses (someone pushed meanwhile), the mirror gets nothing
+either and the next sync starts over. A tag on one host only is pushed to the other; a tag that differs is refused.
+Nothing is ever forced or deleted, and a mirror's commit on the history a wheels prune rewrote never reaches the
+primary. `/pull-all` runs `aisland workspace mirror sync --two-way` before it pulls, so what was pushed to the mirror
+comes into your checkout in the same pull; `/push-all` and `/ship` sync every mirror after they push.
 
 **Credentials.** Every fetch, `ls-remote` and push runs with `GIT_TERMINAL_PROMPT=0`: a host
 whose credentials are missing fails the sync with git's message rather than waiting on a
@@ -207,5 +254,6 @@ password prompt. Use an SSH key, or an HTTPS token in `~/.netrc`, for both hosts
 - `aisland workspace configure mirror set` refuses a project whose checkout already has a remote named `mirror` that
   aisland did not create, and prints the `git remote rename` that frees the name.
 - `aisland setup` adds the remote for every committed mirror and removes the one aisland added
-  for a mirror unset on another machine. Why the mirror is push-only: [the decision record
-  "A mirror is push-only, fast-forward-only, and copies the primary"](decisions/0024-a-mirror-is-push-only-fast-forward-only-and-copies.md).
+  for a mirror unset on another machine. Why a mirror is push-only by default: [the decision record
+  "A mirror is push-only, fast-forward-only, and copies the primary"](decisions/0024-a-mirror-is-push-only-fast-forward-only-and-copies.md);
+  how a two-way one works: [the decision record "A two-way mirror carries each host's work to the other"](decisions/0095-a-two-way-mirror-carries-each-hosts-work-to-the-other.md).

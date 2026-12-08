@@ -1396,7 +1396,7 @@ Options:
 aisland workspace configure mirror [OPTIONS] [COMMAND] [ARGS]...
 ```
 
-A second host each project is copied to (`aisland workspace mirror sync` pushes it).
+A second host each project is copied to, or worked on too (`aisland workspace mirror sync` syncs it).
 
 Options:
 
@@ -1415,6 +1415,7 @@ Set PROJECT's mirror: The mirror's git address (ssh or https); the primary stays
 
 Options:
 
+- `--direction [push|two-way]` — push: the mirror only receives the primary's state; two-way: each host's work reaches the other, a branch both changed merged when it merges cleanly (default: as it is, else push).
 - `--machine-only` — Change this machine only (.git/config); commit nothing.
 - `--help` — Show this message and exit.
 
@@ -1616,11 +1617,14 @@ aisland workspace mirror sync [OPTIONS] [PROJECT]
 
 Push the primary's dev/main, main, every other branch checked out here and tags to PROJECT's mirror.
 
-Default: every mirror. Each branch is copied as the primary has it, so an unpushed commit never reaches the mirror, and a local branch the primary lacks is reported, not pushed. Fast-forward only: a branch the mirror moved is refused, a tag that differs is never overwritten, and nothing on the mirror is ever deleted. Exit 1 when anything was refused or failed.
+Default: every mirror. Each branch is copied as the primary has it, so an unpushed commit never reaches the mirror, and a local branch the primary lacks is reported, not pushed. Fast-forward only: a branch the mirror moved is refused, a tag that differs is never overwritten, and nothing on the mirror is ever deleted.
+
+A two-way mirror (--direction two-way) carries every branch and tag of either host to the other: a branch one host is behind on is fast-forwarded there, one both moved is merged without touching the checkout when it merges cleanly and refused when it conflicts. Exit 1 when anything was refused or failed.
 
 Options:
 
 - `--dry-run` — Fetch and show what a sync would push; push nothing.
+- `--two-way` — Only the mirrors whose direction is two-way.
 - `--help` — Show this message and exit.
 
 #### `aisland workspace projects`

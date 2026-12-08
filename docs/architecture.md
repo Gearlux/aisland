@@ -210,6 +210,7 @@ one shrinks to a line naming the record that replaced it.
 - [0016 — `pull-all` settles a submodule pointer only to a commit holding both sides](decisions/0016-pull-all-settles-a-submodule-pointer-only-to-a-commit.md)
 - [0017 — A root without an origin remote is not pulled or pushed, and its submodules follow their own branch](decisions/0017-a-root-without-an-origin-remote-is-not-pulled-or-pushed.md)
 - [0024 — A mirror is push-only, fast-forward-only, and copies the primary](decisions/0024-a-mirror-is-push-only-fast-forward-only-and-copies.md)
+- [0095 — A two-way mirror carries each host's work to the other](decisions/0095-a-two-way-mirror-carries-each-hosts-work-to-the-other.md)
 - [0073 — A git command that reaches a remote gives up on one that stops sending](decisions/0073-a-git-command-that-reaches-a-remote-gives-up-on.md)
 
 **Wheels**
