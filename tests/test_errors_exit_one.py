@@ -390,12 +390,14 @@ def test_scaffolding_a_project_that_does_not_exist_exits_1(tmp_path: Path, monke
     assert "Error: Project directory 'nosuch' not found" in result.stderr
 
 
-def test_scaffolding_a_folder_without_pyproject_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scaffolding_a_folder_without_pyproject_or_cargo_exits_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
     (tmp_path / "notes").mkdir()
     result = _invoke("jenkins", "scaffold", "notes")
     assert result.exit_code == 1
-    assert "Error: pyproject.toml not found in notes" in result.stderr
+    assert "Error: neither pyproject.toml nor Cargo.toml found in notes" in result.stderr
 
 
 def test_a_jenkins_download_that_fails_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
