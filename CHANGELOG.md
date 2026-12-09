@@ -9,6 +9,11 @@ next release: it reads `- Unreleased` until the release dates it.
 ## [0.1.2] - Unreleased
 
 ### Added
+- **`aisland files status [PATH…]`** shows which files of a folder (the current one by default) hold their own
+  data and which are references: symlinks, hard links and APFS clones, which `ls` and `du` show as copies. APFS says
+  how much of each file other files share; with the originals' folder given too, each clone names its partner.
+  `--json` and the MCP tool `files_status` answer the same object. macOS only
+  ([files](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/files.md)).
 - **Two-way mirrors.** `aisland workspace configure mirror set <project> <url> --direction two-way` makes a mirror a
   host people work on too: `aisland workspace mirror sync` then carries every branch and tag of either host to the
   other, fast-forwards the one behind, and merges a branch both hosts moved when it merges cleanly — from the commits

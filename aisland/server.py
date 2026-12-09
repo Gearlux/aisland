@@ -6,7 +6,7 @@ serves the ML libraries, aisland the workspace it runs in.
 
 The tools are a chosen set, never the whole CLI:
 
-* reading — ``doctor``, ``tests_report``, ``editor_themes``, ``editor_colors``, ``sources``, ``services_status``,
+* reading — ``doctor``, ``files_status``, ``tests_report``, ``editor_themes``, ``editor_colors``, ``sources``, ``services_status``,
   ``tunnel_list``, ``tunnel_status``, ``track_status``: each the data its command prints with ``--json`` (or would),
   from the same function;
 * changing this machine, never destroying — ``editor_set_theme``, ``editor_set_color``, ``editor_unset`` (the
@@ -42,7 +42,7 @@ from typing import Callable, Dict, List, Literal, Optional, ParamSpec, TypeVar, 
 
 import click
 
-from aisland import console, doctor, editor
+from aisland import console, doctor, editor, file_status
 from aisland.ci import stats_report
 from aisland.errors import AislandError
 from aisland.services import registry as service_registry
@@ -86,7 +86,8 @@ the services (Jenkins, the Docker engine, SwiftBar and the ones its projects bri
 and colours, and the remote-editing tunnel to this machine.
 
 Read first: `doctor` (what is broken and the command that fixes it), `services_status`, `sources`,
-`tests_report(project)`. The editor tools change only this machine's workspace window: `editor_themes` and
+`tests_report(project)`. `files_status(paths)` tells which files under the paths hold their own data and which are
+references (symlinks, hard links, APFS clones). The editor tools change only this machine's workspace window: `editor_themes` and
 `editor_colors` list the choices, `editor_set_theme` / `editor_set_color` / `editor_unset` apply them.
 `service_start` / `service_stop` / `service_restart` take any service of the workspace by name. `tunnel_status` and
 `tunnel_list` read the tunnel and the workspaces opened through it; `tunnel_start` / `tunnel_stop` bring it up or down
@@ -221,6 +222,13 @@ def tool_doctor() -> Dict[str, object]:
     command that fixes it."""
     results = doctor.run_checks()
     return {"ok": all(r.ok for r in results), "python": sys.executable, "checks": [asdict(r) for r in results]}
+
+
+def tool_files_status(paths: List[str]) -> Dict[str, object]:
+    """Which files under `paths` (files or folders, walked) hold their own data and which are references
+    (`aisland files status --json`): each file's kind — symlink, hard link, clone (APFS says it shares data with
+    another file), own data, empty — its links, the bytes it shares, and with which of the files given."""
+    return file_status.summary(file_status.status([Path(path) for path in paths]))
 
 
 def tool_tests_report(project: str, days: int = stats_report.DEFAULT_WINDOW_DAYS) -> Dict[str, object]:
@@ -379,6 +387,7 @@ def tool_service_restart(name: str) -> Dict[str, object]:
 
 _READING = (
     tool_doctor,
+    tool_files_status,
     tool_tests_report,
     tool_editor_themes,
     tool_editor_colors,

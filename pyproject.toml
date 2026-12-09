@@ -173,7 +173,7 @@ id = "leaves"
 name = "The leaf modules every layer shares import no layer"
 type = "forbidden"
 source_modules = [
-    "aisland.atomic", "aisland.console", "aisland.css_colors", "aisland.downloads", "aisland.editor", "aisland.envfile",
+    "aisland.atomic", "aisland.console", "aisland.file_status", "aisland.css_colors", "aisland.downloads", "aisland.editor", "aisland.envfile",
     "aisland.errors", "aisland.failures", "aisland.git_exclude", "aisland.gitcmd", "aisland.locations",
     "aisland.machine_config", "aisland.notebook_utils", "aisland.paths", "aisland.plugins", "aisland.probe",
     "aisland.pypi", "aisland.pyproject", "aisland.pytest_stats", "aisland.toml_places", "aisland.userspace_tools",

@@ -21,7 +21,7 @@ Options:
 - `--debug` — Show an error's traceback, not only its Error line, and aisland's debug log on stderr.
 - `--help` — Show this message and exit.
 
-Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `jenkins`, `mcp`, `notebooks`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
+Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `files`, `jenkins`, `mcp`, `notebooks`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
 
 ### `aisland backups`
 
@@ -279,6 +279,42 @@ Check the shared .venv and the Docker/Colima setup for known recurring skew (exi
 
 Options:
 
+- `--help` — Show this message and exit.
+
+### `aisland files`
+
+```text
+aisland files [OPTIONS] COMMAND [ARGS]...
+```
+
+What the files of a folder are: their own data, or references to other files.
+
+Options:
+
+- `--help` — Show this message and exit.
+
+Commands: `status`.
+
+#### `aisland files status`
+
+```text
+aisland files status [OPTIONS] [PATHS]...
+```
+
+Show which files under PATHS (default: this folder) are references — symlinks, hard links, APFS clones — and which hold their own data. Reads only; changes nothing.
+
+A clone (`cp -c`) looks like a copy to ls, stat, du and Finder; APFS itself says how much of each file's data other files share. Give the folder a clone was made from too, and its partner is named. macOS only.
+
+```text
+aisland files status                 # this folder
+aisland files status v2 --all        # every file of v2
+aisland files status v1 v2           # v2's clones named with their files in v1
+```
+
+Options:
+
+- `--all` — List every file, those with data of their own too.
+- `--json` — Print one JSON object: every file, what it is, what it shares.
 - `--help` — Show this message and exit.
 
 ### `aisland jenkins`

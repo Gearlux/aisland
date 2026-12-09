@@ -38,6 +38,7 @@ from tests.test_editor import no_vscode, vscode  # noqa: F401  (fixtures)
 
 READ_ONLY = {
     "doctor",
+    "files_status",
     "tests_report",
     "editor_themes",
     "editor_colors",

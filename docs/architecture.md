@@ -203,6 +203,7 @@ one shrinks to a line naming the record that replaced it.
 - [0074 — Warnings go to stderr, and the doctor and the notebook filter run outside a workspace](decisions/0074-warnings-go-to-stderr-and-the-doctor-and-the-notebook.md)
 - [0085 — Rust and mixed CI stacks, and disambiguating the editor's workspace root](decisions/0085-rust-and-mixed-ci-stacks-and-disambiguating-the-editor-root.md)
 - [0092 — What each doctor check reads, and how the test report weighs a run](decisions/0092-what-each-doctor-check-reads-and-how-the-report-weighs-a-run.md)
+- [0096 — A file's status is read from APFS](decisions/0096-a-files-status-is-read-from-apfs.md)
 - [0093 — The detail of the CI template set and of the harness sets](decisions/0093-the-detail-of-the-ci-templates-and-the-harness-sets.md)
 
 **Git: pull, push and mirrors**
