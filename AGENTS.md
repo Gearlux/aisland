@@ -19,7 +19,7 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 
 | area | modules |
 |---|---|
-| Front doors | `cli/` (`_base`: `main`, `Command`, `Group`, `_WorkspaceGroup`; one module per group: `workspace` with `configure`, `editor`, `worktree`; `toplevel`, `files`, `wheels`, `services`, `tunnel`), `server.py` (`aisland-mcp`) |
+| Front doors | `cli/` (`_base`: `main`, `Command`, `Group`, `_WorkspaceGroup`; one module per group: `workspace` with `configure`, `editor`, `worktree`; `toplevel`, `files`, `parity`, `wheels`, `services`, `tunnel`), `server.py` (`aisland-mcp`) |
 | The workspace and its file | `workspace/` (`model`, `file`, `check`, `local`, `root_project`, `projects`, `gitmodules`, `clones`, `discovery`, `github`, `rust`), `locations.py`, `paths.py`, `pyproject.py`, `toml_places.py` |
 | What a project or machine chooses | `workspace/` (`activation`, `selection`, `sources` + `source_apply`, `mirrors` + `prune_record`, `tracking`, `recording`), `machine_config.py` |
 | Setting a machine up | `setup/` (`manager` the driver; steps `provision`, `installers`, `renamed`, `bashrc`, `uv_config`, `editor_files`, `mcp_config`, `env_example`, `completion`, `playwright_browser`, `git_settings`, `harness`, `claude_hooks`; `init`, `configure`, `source_commands`, `worktrees`), `git/*.sh`, `harness/`, `setup.sh` and `project.bashrc` (project root), `userspace_tools.py`, `venv.py`, `editor.py` |
@@ -27,11 +27,11 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates`, `jenkins_job_config`, `quality`, `stats_report`), `templates/`, `pytest_stats.py` |
 | Wheels | `wheels/` (`build` the run; `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` + `filter_repo`, `install`, `unzip`) |
 | A remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
-| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `clean.py`, `convert.py`, `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
+| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `parity.py` (a Rust port against its Python), `clean.py`, `convert.py`, `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
 | Shared plumbing | `gitcmd.py`, `downloads.py`, `pypi.py`, `errors.py`, `failures.py`, `console.py`, `atomic.py` |
 
 Docs pages (`docs/<topic>.md`): `workspace`, `sources`, `selections`, `git`, `worktrees`, `harness`, `services`,
-`jenkins`, `ci`, `tests`, `doctor`, `files`, `clean`, `wheels`, `tunnel`, `editor`, `mcp`, `completion`, `notebooks`,
+`jenkins`, `ci`, `tests`, `doctor`, `files`, `parity`, `clean`, `wheels`, `tunnel`, `editor`, `mcp`, `completion`, `notebooks`,
 `commands` (rendered from the click tree), `stability` (what a release keeps), `architecture` (the map and the index).
 
 ## Architecture decisions
@@ -53,7 +53,7 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 - **CI, tests, doctor:** 0068 [ci-templates] · 0010 [closure] · 0012 [local-pipeline] · 0013 [stage-limits] ·
   0060 (off GitHub) · 0072 [node-tests] · 0085 (Rust) · 0093 [ci-harness-detail] · 0015 [test-stats] ·
   0047 [test-stats-switch] · 0061 [test-stats-workspace] · 0059 (parallel run) · 0014 [doctor] · 0092 [doctor-checks] ·
-  0096 (file status)
+  0096 (file status) · 0097 [parity]
 - **Git:** 0016, 0017 [pull-all] · 0024 [mirror] · 0095 [mirror-two-way] · 0079 [mirror-after-prune] · 0073 (network guard)
 - **Wheels:** 0019–0023, 0025, 0026 [wheels] · 0048 [wheels-prune] · 0049 [wheels-off-github] ·
   0094 [wheels-completion-aliases]
@@ -390,6 +390,8 @@ One module touches each outside thing; a new call goes through it, a module's ow
 
 - **Gates:** from this folder `../.venv/bin/isort .`, `black .`, `flake8`; mypy from the workspace root; or `aisland
   check`. Fast run `pytest` (parallel); one file `pytest -n 0 tests/<file>`; everything `pytest tests -m ''`.
+- **`aisland parity` reads, and only `--accept` writes** [parity]: the Python side is parsed, never imported; the
+  lock is a person's statement, never written by a check (`tests/test_parity.py`).
 - **Tests never reach the real workspace or its state** [test-isolation]: point the root with
   `monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)`; a test of the real workspace carries
   `needs_workspace` or `@pytest.mark.real_workspace`. Patch the module whose code makes the call

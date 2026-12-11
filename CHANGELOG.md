@@ -9,6 +9,11 @@ next release: it reads `- Unreleased` until the release dates it.
 ## [0.1.2] - Unreleased
 
 ### Added
+- **`aisland parity [FOLDER…]`** shows where a project's Rust port and the Python it follows have moved apart. The
+  project pairs Rust files with Python modules or names in `rust/parity.toml`; `--accept` records that they agree
+  (`rust/parity.lock.json`), and afterwards each pair says what changed: the Python surface, change by change, the
+  Python code by its commits, or the Rust file. It reads source files only; `--strict` exits 1 on drift
+  ([parity](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/parity.md)).
 - **`aisland files status [PATH…]`** shows which files of a folder (the current one by default) hold their own
   data and which are references: symlinks, hard links and APFS clones, which `ls` and `du` show as copies. APFS says
   how much of each file other files share; with the originals' folder given too, each clone names its partner.

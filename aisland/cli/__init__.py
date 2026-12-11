@@ -3,6 +3,7 @@ module each.
 """
 
 from aisland.cli import files as files_cli
+from aisland.cli import parity as parity_cli
 from aisland.cli import services as services_cli
 from aisland.cli import toplevel as toplevel_cli
 from aisland.cli import tunnel as tunnel_cli
@@ -18,6 +19,7 @@ for _command in (
     toplevel_cli.check,
     toplevel_cli.doctor,
     files_cli.files,
+    parity_cli.parity,
     toplevel_cli.clean,
     toplevel_cli.backups,
     toplevel_cli.tests,

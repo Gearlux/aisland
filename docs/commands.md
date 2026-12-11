@@ -21,7 +21,7 @@ Options:
 - `--debug` — Show an error's traceback, not only its Error line, and aisland's debug log on stderr.
 - `--help` — Show this message and exit.
 
-Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `files`, `jenkins`, `mcp`, `notebooks`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
+Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `files`, `jenkins`, `mcp`, `notebooks`, `parity`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
 
 ### `aisland backups`
 
@@ -550,6 +550,31 @@ Clear outputs of code cells from standard input. Can be used as a git filter to 
 
 Options:
 
+- `--help` — Show this message and exit.
+
+### `aisland parity`
+
+```text
+aisland parity [OPTIONS] [FOLDERS]...
+```
+
+Show where a project's Rust port and the Python it follows have moved apart since they last agreed.
+
+A project names its pairs in rust/parity.toml (a Rust file, the Python modules or names it follows). For each pair this says what changed since the last --accept: the Python surface (a signature, a default, a decorator, a new public name), the Python code (by the commits since), or the Rust file. Reads source files only and imports nothing. FOLDERS are projects (default: this folder, or the projects directly in it).
+
+```text
+aisland parity                       # every project here that has a ledger
+aisland parity models --all          # every pair of models
+aisland parity models --accept --pair models/src/scale.rs
+```
+
+Options:
+
+- `--accept` — Record that the pairs agree as they stand now (writes the lock).
+- `--pair RUST_FILE` — With --accept: only the pair of this file.
+- `--all` — List the pairs that are the same too.
+- `--strict` — Exit 1 when a pair drifted or a file is not in the ledger.
+- `--json` — Print one JSON list: a report per project.
 - `--help` — Show this message and exit.
 
 ### `aisland services`
