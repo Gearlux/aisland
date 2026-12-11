@@ -1955,11 +1955,11 @@ Options:
 aisland workspace worktree env [OPTIONS] [FOLDER]
 ```
 
-The shell line a session in a worktree needs: the worktree's projects first on PYTHONPATH, since the shared venv imports the main checkouts. Nothing outside a worktree.
+The shell lines a session needs: Python's UTF-8 mode (PYTHONUTF8=1, unless the session sets it), and in a worktree its projects first on PYTHONPATH, since the shared venv imports the main checkouts.
 
 Options:
 
-- `--hook` — Read the session's folder from Claude Code's SessionStart hook input on stdin, and append the line to the file $CLAUDE_ENV_FILE names.
+- `--hook` — Read the session's folder from Claude Code's SessionStart hook input on stdin, and append the lines to the file $CLAUDE_ENV_FILE names.
 - `--help` — Show this message and exit.
 
 #### `aisland workspace worktree list`

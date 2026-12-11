@@ -68,6 +68,12 @@ next release: it reads `- Unreleased` until the release dates it.
   ([mcp](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/mcp.md#mcp-client-configuration-aisland-mcp)).
 
 ### Fixed
+- **Python reads and writes files as UTF-8 in every process of the workspace.** A file opened with no encoding named
+  was read in the locale's encoding. A library may set that to C for a moment, in every thread: llvmlite does while
+  numba compiles. A non-ASCII character then stopped the read. Every environment aisland gives Python now sets
+  `PYTHONUTF8=1`, unless it sets the variable already: `project.bashrc` (so every terminal and MCP server), each
+  Claude Code session through the `SessionStart` hook, each service and `aisland check`
+  ([worktrees](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/worktrees.md#what-a-worktree-holds)).
 - **`workspace.toml`'s how-to no longer goes stale.** `aisland setup` rewrote the file only when a row changed, so a
   new how-to — a new aisland version, a file naming a root project — waited for one; it is now rewritten on its own,
   every row left as it is, and setup says so

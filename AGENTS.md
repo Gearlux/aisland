@@ -47,7 +47,7 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 - **Setup and generated files:** 0066 [manager-split] · 0091 [setup-files] · 0082 [renamed-installs] ·
   0002, 0085 [folders] · 0004 [editor] · 0041 (find-links) · 0029 [harness] · 0075 [harness-sets]
 - **MCP, completion, tunnel:** 0003 [mcp-server] · 0065 [mcp-services] · 0031 (server environment) ·
-  0005, 0006, 0007 [completion] · 0032 [tunnel-terminal] · 0088 [tunnel-process]
+  0005, 0006, 0007 [completion] · 0032 [tunnel-terminal] · 0088 [tunnel-process] · 0098 [utf8-mode]
 - **Services:** 0090 [supervisor] · 0052 [on-demand-tools] · 0053, 0063 [lazy-plugins] · 0009 [containers] ·
   0064 [linux-docker] · 0018 (Jenkins' Java) · 0056 (Jenkins' port) · 0057 (`.env`) · 0069 [jenkins-job-templates]
 - **CI, tests, doctor:** 0068 [ci-templates] · 0010 [closure] · 0012 [local-pipeline] · 0013 [stage-limits] ·
@@ -203,6 +203,11 @@ One module touches each outside thing; a new call goes through it, a module's ow
   install`, a missing uv from its pinned, digest-checked archive, never `curl … | sh`; POSIX syntax above the re-exec
   guard; it names no workspace or project (`tests/test_setup_sh.py`). `project.bashrc` sets `PROJECT_ROOT` from its
   own place, sources `.env` under `set -a` and runs under bash 3.2 (`tests/test_project_bashrc.py`).
+- **Every Python process of the workspace runs in UTF-8 mode** [utf8-mode]: every environment aisland gives Python —
+  `project.bashrc`, the `SessionStart` hook's lines, a service's process, the gates — holds `venv.PYTHON_ENV`
+  unless it sets the variable already; a new place that starts Python or writes its environment takes it from there
+  (`tests/test_project_bashrc.py`, `tests/test_worktrees.py`, `tests/test_declared_services.py`,
+  `tests/test_quality.py`).
 - **Setup installs a dependency cycle in ONE `uv pip install`** and skips, naming, the dependents of a failure
   (`projects.install_groups`); never a per-project loop or a second dependency graph [setup-files]
   (`tests/test_install_groups.py`).

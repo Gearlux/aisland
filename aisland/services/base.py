@@ -151,8 +151,9 @@ class BaseService:
 
     @staticmethod
     def _process_env(env: Optional[Dict[str, str]]) -> Dict[str, str]:
-        """``env``, with the workspace venv put first on ``PATH`` unless the caller gave a ``PATH`` of its own."""
-        process_env = dict(env or {})
+        """``env`` over :data:`aisland.venv.PYTHON_ENV`, with the workspace venv put first on ``PATH`` unless the
+        caller gave a ``PATH`` of its own."""
+        process_env = venv.with_python_env(env or {})
         if "PATH" not in process_env:
             venv_bin = venv.venv_bin(get_workspace_root())
             current_path = os.environ.get("PATH", "")

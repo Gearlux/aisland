@@ -9,7 +9,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from aisland import locations
+from aisland import locations, venv
 from aisland.cli import main
 
 TOOLS = ("isort", "black", "flake8", "mypy", "pytest", "cargo", "act")
@@ -204,6 +204,34 @@ def test_a_pure_rust_project_runs_only_the_cargo_gate_and_skips_the_root_project
     assert result.exit_code == 0, result.output
     assert [tool for tool, _folder, _args in _calls(log)] == ["cargo", "cargo", "cargo"]
     assert {Path(folder).name for _tool, folder, _args in _calls(log)} == {"crate_only"}
+
+
+def _pytest_saying(workspace: Path, name: str) -> Path:
+    """A ``.venv/bin/pytest`` that logs the value of the variable ``name`` it was started with."""
+    log = workspace / "said.log"
+    script = workspace / ".venv" / "bin" / "pytest"
+    script.write_text(f'#!/bin/sh\nprintf "%s" "${{{name}-unset}}" > "{log}"\n')
+    script.chmod(0o755)
+    return log
+
+
+def test_the_tests_a_gate_runs_run_python_in_utf8_mode(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A library may set the C locale for a moment; a file a test opens then with no encoding named is read as ASCII
+    unless its Python runs in UTF-8 mode — the test workers too, which inherit the gate's environment."""
+    monkeypatch.delenv("PYTHONUTF8", raising=False)
+    _project(workspace, "app")
+    for name, value in venv.PYTHON_ENV.items():
+        log = _pytest_saying(workspace, name)
+        assert _invoke("check", "pytest").exit_code == 0
+        assert log.read_text() == value
+
+
+def test_a_utf8_mode_the_person_set_is_kept_by_the_gates(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTHONUTF8", "0")
+    _project(workspace, "app")
+    log = _pytest_saying(workspace, "PYTHONUTF8")
+    assert _invoke("check", "pytest").exit_code == 0
+    assert log.read_text() == "0"
 
 
 def test_the_help_names_what_each_word_takes() -> None:

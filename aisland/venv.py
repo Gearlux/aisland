@@ -1,13 +1,15 @@
 """The workspace's one virtual environment, ``<root>/.venv``: the refusal when it is missing, and its ``uv``.
 
 Every layer that installs into it asks here — setup, the source and selection commands, the wheel builds, the
-quality gates — so none of them reaches into another's module for it.
+quality gates — so none of them reaches into another's module for it. So does every place that gives a Python process
+of it its environment (:data:`PYTHON_ENV`).
 """
 
 import logging
 import os
 import subprocess
 from pathlib import Path
+from typing import Dict, Mapping
 
 from aisland import console, locations
 from aisland.errors import AislandError
@@ -16,6 +18,22 @@ logger = logging.getLogger(__name__)
 
 #: The workspace venv's folder, in the workspace's root.
 VENV = ".venv"
+
+#: What a Python process of the workspace runs with: UTF-8 mode, so a file opened with no encoding named is read and
+#: written as UTF-8 whatever the locale — which a library may set to C for a moment, in every thread (0098). Every
+#: environment aisland gives a Python process holds it — ``project.bashrc``, a session's, a service's, a gate's — unless
+#: that environment sets the variable already.
+PYTHON_ENV: Dict[str, str] = {"PYTHONUTF8": "1"}
+
+
+def with_python_env(env: Mapping[str, str]) -> Dict[str, str]:
+    """``env`` over :data:`PYTHON_ENV`: a variable ``env`` sets already keeps its value."""
+    return {**PYTHON_ENV, **env}
+
+
+def python_env_lines() -> str:
+    """:data:`PYTHON_ENV` as shell lines, each exporting its variable unless the shell has it already."""
+    return "".join(f'export {name}="${{{name}:-{value}}}"\n' for name, value in PYTHON_ENV.items())
 
 
 def venv_dir(workspace_root: Path) -> Path:

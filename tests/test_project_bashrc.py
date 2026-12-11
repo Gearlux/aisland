@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 import pytest
 
-from aisland import locations, paths
+from aisland import locations, paths, venv
 from aisland.setup import bashrc
 
 BASHRC = Path(__file__).resolve().parents[1] / "project.bashrc"
@@ -92,6 +93,29 @@ def test_the_venv_of_the_workspace_itself_is_activated_from_a_clean_environment(
     _layout(root, "aisland")
     _fake_venv(root)
     assert _bash(root, 'source ./project.bashrc && printf "%s" "$VIRTUAL_ENV"') == f"{root}/.venv"
+
+
+def _python_flags(root: Path, extra_env: Optional[Dict[str, str]] = None) -> str:
+    """`sys.flags.utf8_mode` of a Python started from a shell that sourced the root's entry, in the locale a coerced
+    parent hands its children (`LC_CTYPE=C.UTF-8`, which turns no UTF-8 mode on by itself)."""
+    env = {"PY": sys.executable, "LC_CTYPE": "C.UTF-8", **(extra_env or {})}
+    return _bash(root, 'source ./project.bashrc && "$PY" -c "import sys; print(sys.flags.utf8_mode)"', env).strip()
+
+
+def test_python_started_from_the_shell_runs_in_utf8_mode(tmp_path: Path) -> None:
+    """A library may set the C locale for a moment; a file opened then with no encoding named is read as ASCII
+    unless Python runs in UTF-8 mode, which every variable of `venv.PYTHON_ENV` the shell exports turns on."""
+    root = (tmp_path / "acme").resolve()
+    _layout(root, ".aisland")
+    assert _python_flags(root) == "1"
+    for name, value in venv.PYTHON_ENV.items():
+        assert _bash(root, f'source ./project.bashrc && printf "%s" "${name}"') == value
+
+
+def test_a_utf8_mode_the_person_set_is_kept(tmp_path: Path) -> None:
+    root = (tmp_path / "acme").resolve()
+    _layout(root, ".aisland")
+    assert _python_flags(root, {"PYTHONUTF8": "0"}) == "0"
 
 
 @pytest.mark.parametrize("content", ["", "# only a comment\n# DATA_ROOT=/data\n", "# comment\n\n   \n"])

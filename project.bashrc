@@ -31,6 +31,10 @@ if [ -f "$PROJECT_ROOT/.venv/bin/activate" ]; then
     source "$PROJECT_ROOT/.venv/bin/activate"
 fi
 
+# Python runs in UTF-8 mode (aisland.venv.PYTHON_ENV): a file opened with no encoding named is read and written as
+# UTF-8 whatever the locale, which a library may set to C for a moment. A value set already, or in `.env`, wins.
+export PYTHONUTF8="${PYTHONUTF8:-1}"
+
 # Load environment variables if present: every assignment in `.env` is exported (`set -a`), so a
 # quoted value keeps its spaces and `$VAR` in a value expands. A `.env` of only comments exports nothing.
 if [ -f "$PROJECT_ROOT/.env" ]; then

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -139,18 +141,55 @@ def test_a_session_in_the_worktree_gets_its_projects_first_on_the_python_path(
     )
     assert result.exit_code == 0, result.output
     assert result.stdout == ""  # a SessionStart hook's stdout reaches the session as context
-    assert env_file.read_text() == f'export PYTHONPATH="{folder / "models"}${{PYTHONPATH:+:$PYTHONPATH}}"\n'
+    assert f'export PYTHONPATH="{folder / "models"}${{PYTHONPATH:+:$PYTHONPATH}}"' in env_file.read_text().splitlines()
 
 
-def test_a_session_outside_every_worktree_gets_nothing(workspace: Rooted, tmp_path: Path) -> None:
-    env_file = tmp_path / "session.env"
-    hook = {"cwd": str(workspace.root), "hook_event_name": "SessionStart", "source": "startup"}
+def _session_env(cwd: Path, env_file: Path) -> str:
+    """What the SessionStart hook appends to the session's env file for a session in ``cwd``."""
+    hook = {"cwd": str(cwd), "hook_event_name": "SessionStart", "source": "startup"}
     result = CliRunner(env={"CLAUDE_ENV_FILE": str(env_file)}).invoke(
         cli.main, ["workspace", "worktree", "env", "--hook"], input=json.dumps(hook)
     )
     assert result.exit_code == 0, result.output
     assert result.stdout == ""
-    assert not env_file.exists()
+    return env_file.read_text() if env_file.exists() else ""
+
+
+def test_a_session_outside_every_worktree_gets_only_utf8_mode(workspace: Rooted, tmp_path: Path) -> None:
+    assert _session_env(workspace.root, tmp_path / "session.env") == 'export PYTHONUTF8="${PYTHONUTF8:-1}"\n'
+
+
+@pytest.mark.parametrize("inside", [False, True])
+def test_python_in_a_session_runs_in_utf8_mode(workspace: Rooted, tmp_path: Path, inside: bool) -> None:
+    """A library may set the C locale for a moment; a file opened then with no encoding named is read as ASCII unless
+    Python runs in UTF-8 mode. A session's commands run after its env file is sourced, in the locale a coerced parent
+    hands its children (`LC_CTYPE=C.UTF-8`, which turns no UTF-8 mode on by itself)."""
+    cwd = worktrees.create(workspace.root, "bold-oak").folder / "models" if inside else workspace.root
+    env_file = tmp_path / "session.env"
+    _session_env(cwd, env_file)
+    shown = subprocess.run(
+        ["bash", "-c", f'source "{env_file}" && "$PY" -c "import sys; print(sys.flags.utf8_mode)"'],
+        env={"PATH": "/usr/bin:/bin", "PY": sys.executable, "LC_CTYPE": "C.UTF-8"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert shown.stdout.strip() == "1"
+    for name, value in venv.PYTHON_ENV.items():
+        assert f'export {name}="${{{name}:-{value}}}"' in env_file.read_text().splitlines()
+
+
+def test_a_utf8_mode_the_session_has_is_kept(workspace: Rooted, tmp_path: Path) -> None:
+    env_file = tmp_path / "session.env"
+    _session_env(workspace.root, env_file)
+    shown = subprocess.run(
+        ["bash", "-c", f'source "{env_file}" && printf "%s" "$PYTHONUTF8"'],
+        env={"PATH": "/usr/bin:/bin", "PYTHONUTF8": "0"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert shown.stdout == "0"
 
 
 # --- remove and list -------------------------------------------------------------------------------------------------

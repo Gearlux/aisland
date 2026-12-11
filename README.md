@@ -79,7 +79,7 @@ uv venv --seed .venv && .venv/bin/pip install aisland   # the workspace's own ai
 editor's workspace file and `project.bashrc`, the shell start-up file:
 
 ```bash
-source project.bashrc        # activates .venv and exports .env
+source project.bashrc        # activates .venv, exports .env, runs Python in UTF-8 mode
 aisland completion install   # shell completion for every tool in .venv; project.bashrc loads it from now on
 git pull-all                 # every project and the workspace, merged
 aisland doctor               # the environment checks, each with the command that fixes it

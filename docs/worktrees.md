@@ -58,7 +58,9 @@ Then start a session at the root in a worktree: turn on **Worktree** in the desk
   workspace's own.
 - **The worktree's projects come first.** The venv's installs point at the main checkouts, so a session in a worktree
   gets the worktree's project folders first on its `PYTHONPATH` (the `SessionStart` hook); see the limits below for
-  what still imports the main checkouts. In a shell of your own:
+  what still imports the main checkouts. Every session, in a worktree or not, also gets Python's UTF-8 mode from the
+  same hook (`PYTHONUTF8=1`, as `project.bashrc` exports it), so a file opened with no encoding named is UTF-8 even
+  while a library sets the C locale. In a shell of your own:
 
   ```bash
   eval "$(aisland workspace worktree env)"
@@ -108,7 +110,7 @@ Error: /Users/you/work/acme-worktrees/bold-oak is kept: uncommitted work in mode
 ```
 
 Each verb takes `--hook`, which reads the JSON Claude Code hands a hook on stdin: `create` the worktree's name,
-`remove` its folder, `env` the session's folder (and appends the line to the file `$CLAUDE_ENV_FILE` names).
+`remove` its folder, `env` the session's folder (and appends the lines to the file `$CLAUDE_ENV_FILE` names).
 
 ## Limits
 

@@ -175,6 +175,7 @@ one shrinks to a line naming the record that replaced it.
 - [0063 — Listing the services imports no project's code](decisions/0063-listing-the-services-imports-no-projects-code.md)
 - [0065 — The MCP service tools take any service of the workspace](decisions/0065-the-mcp-service-tools-take-any-service-of-the-workspace.md)
 - [0088 — The tunnel is one detached process per machine, and its pid is checked before it is signalled](decisions/0088-the-tunnel-is-one-detached-process-per-machine.md)
+- [0098 — Every Python process of the workspace runs in UTF-8 mode](decisions/0098-every-python-process-of-the-workspace-runs-in-utf8-mode.md)
 
 **Services and Jenkins**
 

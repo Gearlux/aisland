@@ -103,20 +103,18 @@ def worktree_list(as_json: bool) -> None:
 @click.option(
     "--hook",
     is_flag=True,
-    help="Read the session's folder from Claude Code's SessionStart hook input on stdin, and append the line to the "
+    help="Read the session's folder from Claude Code's SessionStart hook input on stdin, and append the lines to the "
     "file $CLAUDE_ENV_FILE names.",
 )
 def worktree_env(folder: Optional[Path], hook: bool) -> None:
-    """The shell line a session in a worktree needs: the worktree's projects first on PYTHONPATH, since the shared venv
-    imports the main checkouts. Nothing outside a worktree."""
+    """The shell lines a session needs: Python's UTF-8 mode (PYTHONUTF8=1, unless the session sets it), and in a
+    worktree its projects first on PYTHONPATH, since the shared venv imports the main checkouts."""
     if hook:
         cwd = _hook_input().get("cwd")
-        line = worktrees.session_env(Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd())
+        lines = worktrees.session_env(Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd())
         target = os.environ.get("CLAUDE_ENV_FILE")
-        if line and target:
+        if target:
             with Path(target).open("a", encoding="utf-8") as out:
-                out.write(line + "\n")
+                out.write(lines)
         return
-    line = worktrees.session_env((folder or Path.cwd()).absolute())
-    if line:
-        click.echo(line)
+    click.echo(worktrees.session_env((folder or Path.cwd()).absolute()), nl=False)

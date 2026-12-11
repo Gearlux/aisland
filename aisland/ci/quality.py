@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 import click
 
-from aisland import console
+from aisland import console, venv
 from aisland.ci import ci_scaffold
 from aisland.errors import AislandError
 from aisland.setup import provision
@@ -122,7 +122,7 @@ def run_quality_gates(arg1: Optional[str] = None, arg2: Optional[str] = None, wr
     workspace_root = get_workspace_root()
     venv_bin = require_venv_bin(workspace_root)
 
-    env = os.environ.copy()
+    env = venv.with_python_env(os.environ)
     env["PATH"] = f"{venv_bin}:{env.get('PATH', '')}"
     env["PYTHONPATH"] = str(workspace_root)
 

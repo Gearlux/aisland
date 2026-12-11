@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional
 import pytest
 from click.testing import CliRunner, Result
 
-from aisland import cli, failures, locations, paths
+from aisland import cli, failures, locations, paths, venv
 from aisland.services import base, registry, supervisor
 from aisland.services.declared import DeclaredService
 from aisland.toml_places import Where
@@ -214,3 +214,34 @@ def test_a_declared_port_without_a_ready_path_is_still_checked_free_first(
     service.launch(background=True)
     assert "Error: port 8123 is already in use by PID 4242" in capsys.readouterr().err
     assert failures.reported() >= 1
+
+
+# --- the process's environment ----------------------------------------------------------------------------------------
+
+
+def _registered_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, env: Optional[Dict[str, str]] = None
+) -> Dict[str, str]:
+    """The environment a started service's process is registered with."""
+    registered: Dict[str, str] = {}
+    monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+    monkeypatch.setattr(paths, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(supervisor, "get_process", lambda name: None)
+    monkeypatch.setattr(supervisor, "port_in_use", lambda port: None)
+    monkeypatch.setattr(supervisor, "register_process", lambda name, cmd, env, **kwargs: registered.update(env))
+    monkeypatch.setattr(supervisor, "apply", lambda: None)
+    monkeypatch.setattr(supervisor, "wait_for_outcome", lambda name: ("ready", {"pid": 4242}))
+    where = Where(tmp_path / "pyproject.toml", 1)
+    service = DeclaredService(Service("notes", "tools", where, ("notes-server",)))
+    service.start(["notes-server"], env=env, background=True)
+    return registered
+
+
+def test_a_services_process_runs_python_in_utf8_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A library may set the C locale for a moment; a file a service opens then with no encoding named is read as
+    ASCII unless its Python runs in UTF-8 mode."""
+    assert {name: _registered_env(tmp_path, monkeypatch).get(name) for name in venv.PYTHON_ENV} == venv.PYTHON_ENV
+
+
+def test_a_utf8_mode_the_service_is_given_is_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _registered_env(tmp_path, monkeypatch, {"PYTHONUTF8": "0"})["PYTHONUTF8"] == "0"

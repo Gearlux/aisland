@@ -12,9 +12,9 @@ harness step, run there), so an edit lands on its branch, and the workspace's ve
 rules and Claude Code settings, linked as they are.
 
 :func:`remove` takes a worktree away once no project holds uncommitted work and nothing outside the projects was left
-there, deleting each branch that got no commit and keeping the others, named. :func:`session_env` is the
-``PYTHONPATH`` line a session in a worktree needs: the shared venv imports the main checkouts, so the worktree's
-projects go first.
+there, deleting each branch that got no commit and keeping the others, named. :func:`session_env` is what a session's
+environment needs: Python's UTF-8 mode in every session (:data:`aisland.venv.PYTHON_ENV`), and in a worktree the
+``PYTHONPATH`` line — the shared venv imports the main checkouts, so the worktree's projects go first.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from aisland import atomic, console, gitcmd, locations
+from aisland import atomic, console, gitcmd, locations, venv
 from aisland.errors import AislandError
 from aisland.setup.harness import AGENTS, install_harness
 from aisland.workspace import root_project
@@ -274,12 +274,13 @@ def python_path(worktree: Worktree) -> List[Path]:
     ]
 
 
-def session_env(cwd: Path) -> Optional[str]:
-    """The shell line that puts the worktree's projects first on ``PYTHONPATH`` for a session in ``cwd``, or None
-    outside every worktree."""
+def session_env(cwd: Path) -> str:
+    """The shell lines a session in ``cwd`` needs: :data:`aisland.venv.PYTHON_ENV`, and in a worktree the line that
+    puts the worktree's projects first on ``PYTHONPATH``."""
+    lines = venv.python_env_lines()
     worktree = find(cwd)
     paths = python_path(worktree) if worktree is not None else []
-    if not paths:
-        return None
-    joined = os.pathsep.join(str(path) for path in paths)
-    return f'export PYTHONPATH="{joined}${{PYTHONPATH:+:$PYTHONPATH}}"'
+    if paths:
+        joined = os.pathsep.join(str(path) for path in paths)
+        lines += f'export PYTHONPATH="{joined}${{PYTHONPATH:+:$PYTHONPATH}}"\n'
+    return lines
