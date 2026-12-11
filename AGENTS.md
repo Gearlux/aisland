@@ -19,7 +19,7 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 
 | area | modules |
 |---|---|
-| Front doors | `cli/` (`_base`: `main`, `Command`, `Group`, `_WorkspaceGroup`; one module per group: `workspace` with `configure`, `editor`, `worktree`; `toplevel`, `wheels`, `services`, `tunnel`), `server.py` (`aisland-mcp`) |
+| Front doors | `cli/` (`_base`: `main`, `Command`, `Group`, `_WorkspaceGroup`; one module per group: `workspace` with `configure`, `editor`, `worktree`; `toplevel`, `files`, `wheels`, `services`, `tunnel`), `server.py` (`aisland-mcp`) |
 | The workspace and its file | `workspace/` (`model`, `file`, `check`, `local`, `root_project`, `projects`, `gitmodules`, `clones`, `discovery`, `github`, `rust`), `locations.py`, `paths.py`, `pyproject.py`, `toml_places.py` |
 | What a project or machine chooses | `workspace/` (`activation`, `selection`, `sources` + `source_apply`, `mirrors` + `prune_record`, `tracking`, `recording`), `machine_config.py` |
 | Setting a machine up | `setup/` (`manager` the driver; steps `provision`, `installers`, `renamed`, `bashrc`, `uv_config`, `editor_files`, `mcp_config`, `env_example`, `completion`, `playwright_browser`, `git_settings`, `harness`, `claude_hooks`; `init`, `configure`, `source_commands`, `worktrees`), `git/*.sh`, `harness/`, `setup.sh` and `project.bashrc` (project root), `userspace_tools.py`, `venv.py`, `editor.py` |
@@ -27,12 +27,12 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates`, `jenkins_job_config`, `quality`, `stats_report`), `templates/`, `pytest_stats.py` |
 | Wheels | `wheels/` (`build` the run; `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` + `filter_repo`, `install`, `unzip`) |
 | A remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
-| Diagnosis and housekeeping | `doctor.py`, `clean.py`, `convert.py`, `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
+| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `clean.py`, `convert.py`, `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
 | Shared plumbing | `gitcmd.py`, `downloads.py`, `pypi.py`, `errors.py`, `failures.py`, `console.py`, `atomic.py` |
 
 Docs pages (`docs/<topic>.md`): `workspace`, `sources`, `selections`, `git`, `worktrees`, `harness`, `services`,
-`jenkins`, `ci`, `tests`, `doctor`, `clean`, `wheels`, `tunnel`, `editor`, `mcp`, `completion`, `notebooks`, `commands`
-(rendered from the click tree), `stability` (what a release keeps), `architecture` (the map and the index).
+`jenkins`, `ci`, `tests`, `doctor`, `files`, `clean`, `wheels`, `tunnel`, `editor`, `mcp`, `completion`, `notebooks`,
+`commands` (rendered from the click tree), `stability` (what a release keeps), `architecture` (the map and the index).
 
 ## Architecture decisions
 
@@ -52,8 +52,9 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
   0064 [linux-docker] · 0018 (Jenkins' Java) · 0056 (Jenkins' port) · 0057 (`.env`) · 0069 [jenkins-job-templates]
 - **CI, tests, doctor:** 0068 [ci-templates] · 0010 [closure] · 0012 [local-pipeline] · 0013 [stage-limits] ·
   0060 (off GitHub) · 0072 [node-tests] · 0085 (Rust) · 0093 [ci-harness-detail] · 0015 [test-stats] ·
-  0047 [test-stats-switch] · 0061 [test-stats-workspace] · 0059 (parallel run) · 0014 [doctor] · 0092 [doctor-checks]
-- **Git:** 0016, 0017 [pull-all] · 0024 [mirror] · 0079 [mirror-after-prune] · 0073 (network guard)
+  0047 [test-stats-switch] · 0061 [test-stats-workspace] · 0059 (parallel run) · 0014 [doctor] · 0092 [doctor-checks] ·
+  0096 (file status)
+- **Git:** 0016, 0017 [pull-all] · 0024 [mirror] · 0095 [mirror-two-way] · 0079 [mirror-after-prune] · 0073 (network guard)
 - **Wheels:** 0019–0023, 0025, 0026 [wheels] · 0048 [wheels-prune] · 0049 [wheels-off-github] ·
   0094 [wheels-completion-aliases]
 - **Housekeeping and the shape of the code:** 0008 [clean] · 0051 [failures] · 0062 [errors-root] · 0071 [debug-log] ·
@@ -177,10 +178,14 @@ One module touches each outside thing; a new call goes through it, a module's ow
   takes the WHOLE list; CI reads the committed layer only; a choice is an extra of its project; a `manual-extras` name
   installs only when named (0040). Never fake an extra for a framework a project needs outright
   (`tests/test_selection.py`).
-- **Mirrors** [mirror]: push-only, fast-forward-only, each branch at the PRIMARY's commit; never force, delete or
-  overwrite a tag; the one exception is a ref `aisland wheels prune` rewrote, leased [mirror-after-prune]. Only a
-  remote marked `remote.mirror.aislandManaged` is changed; the listing contacts no remote. `/push-all` and `/ship`
-  call `aisland workspace mirror sync` last: change its exit status or wording with them (`tests/test_mirrors.py`).
+- **Mirrors** [mirror]: by default push-only, fast-forward-only, each branch at the PRIMARY's commit; never force,
+  delete or overwrite a tag; the one exception is a ref `aisland wheels prune` rewrote, leased [mirror-after-prune].
+  A `two-way` mirror [mirror-two-way] also carries the mirror's branches and tags to the primary and merges a branch
+  both hosts moved only from the commits (`git merge-tree`, never the checkout), refusing a conflict; the primary is
+  pushed first and atomically, the mirror not at all when it refuses; pre-prune history never reaches the primary.
+  Only a remote marked `remote.mirror.aislandManaged` is changed; the listing contacts no remote. `/push-all` and
+  `/ship` call `aisland workspace mirror sync` last, `/pull-all` calls `… sync --two-way` first: change its exit
+  status or wording with them (`tests/test_mirrors.py`).
 
 ### What the projects declare [declarations]
 

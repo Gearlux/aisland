@@ -74,6 +74,7 @@ the entry's environment:
 | tool | what it does |
 | --- | --- |
 | `doctor` | `aisland doctor`'s checks: each one's result and the command that fixes it |
+| `files_status(paths)` | `aisland files status --json PATH…`: which files are symlinks, hard links, APFS clones or their own data |
 | `tests_report(project, days)` | `aisland tests report PROJECT --json` |
 | `sources` | `aisland workspace configure source`'s rows |
 | `services_status` | every service of the workspace: its state, PID, ports (`aisland services status --json`) |

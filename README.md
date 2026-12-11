@@ -152,7 +152,7 @@ aisland comes with the habits of the workspace it grew in. Each one can be left 
 | choose whether the root records a project's commits, and see what is set | `aisland workspace track set\|unset [<project>]`, `aisland workspace track status` | [workspace](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/workspace.md) |
 | pull, push or tag every project | `git pull-all`, `git push-all`, `git tag-all <tag>` | [git](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/git.md) |
 | run the local services | `aisland services start [NAME…]` | [services](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/services.md) |
-| check the environment | `aisland doctor` | [doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md) |
+| check the environment; see which files are links or APFS clones | `aisland doctor`; `aisland files status` | [doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md), [files](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/files.md) |
 | see where a command failed | `aisland --debug <command>` (every error is one `Error:` line, exit 1; this adds its traceback and aisland's debug log) | [doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md) |
 | check every project, or one, before a push | `aisland check [<project>]` (isort, black, flake8, mypy, pytest, cargo, `act`; `--write` lets isort, black and cargo fmt rewrite) | [ci](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/ci.md#check-quality-gates) |
 | write a project's CI files | `aisland jenkins scaffold <project>` | [ci](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/ci.md) |
@@ -222,7 +222,7 @@ your consent. To remove it from a workspace:
   the pipelines `aisland jenkins init` seeds
 - [CI](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/ci.md) — the generated `Jenkinsfile`, `Jenkinsfile.local`
   and `ci.yml`, and the quality gates
-- [The environment doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md)
+- [The environment doctor](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/doctor.md) · [A folder's files](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/files.md) — symlinks, hard links, APFS clones
 - [Test-run statistics](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/tests.md)
 - [Wheels for another machine](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/wheels.md)
 - [Reclaiming disk space](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/clean.md) — `clean` and `backups`

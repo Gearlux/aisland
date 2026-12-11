@@ -203,6 +203,7 @@ one shrinks to a line naming the record that replaced it.
 - [0074 — Warnings go to stderr, and the doctor and the notebook filter run outside a workspace](decisions/0074-warnings-go-to-stderr-and-the-doctor-and-the-notebook.md)
 - [0085 — Rust and mixed CI stacks, and disambiguating the editor's workspace root](decisions/0085-rust-and-mixed-ci-stacks-and-disambiguating-the-editor-root.md)
 - [0092 — What each doctor check reads, and how the test report weighs a run](decisions/0092-what-each-doctor-check-reads-and-how-the-report-weighs-a-run.md)
+- [0096 — A file's status is read from APFS](decisions/0096-a-files-status-is-read-from-apfs.md)
 - [0093 — The detail of the CI template set and of the harness sets](decisions/0093-the-detail-of-the-ci-templates-and-the-harness-sets.md)
 
 **Git: pull, push and mirrors**
@@ -210,6 +211,7 @@ one shrinks to a line naming the record that replaced it.
 - [0016 — `pull-all` settles a submodule pointer only to a commit holding both sides](decisions/0016-pull-all-settles-a-submodule-pointer-only-to-a-commit.md)
 - [0017 — A root without an origin remote is not pulled or pushed, and its submodules follow their own branch](decisions/0017-a-root-without-an-origin-remote-is-not-pulled-or-pushed.md)
 - [0024 — A mirror is push-only, fast-forward-only, and copies the primary](decisions/0024-a-mirror-is-push-only-fast-forward-only-and-copies.md)
+- [0095 — A two-way mirror carries each host's work to the other](decisions/0095-a-two-way-mirror-carries-each-hosts-work-to-the-other.md)
 - [0073 — A git command that reaches a remote gives up on one that stops sending](decisions/0073-a-git-command-that-reaches-a-remote-gives-up-on.md)
 
 **Wheels**

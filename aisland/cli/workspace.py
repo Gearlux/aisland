@@ -365,17 +365,22 @@ def workspace_mirror() -> None:
 @workspace_mirror.command("sync")
 @click.argument("project", required=False)
 @click.option("--dry-run", is_flag=True, help="Fetch and show what a sync would push; push nothing.")
-def workspace_mirror_sync(project: Optional[str], dry_run: bool) -> None:
+@click.option("--two-way", "two_way", is_flag=True, help="Only the mirrors whose direction is two-way.")
+def workspace_mirror_sync(project: Optional[str], dry_run: bool, two_way: bool) -> None:
     """Push the primary's dev/main, main, every other branch checked out here and tags to PROJECT's mirror.
 
     Default: every mirror. Each branch is copied as the primary has it, so an unpushed commit never reaches the
-    mirror, and a local branch the primary lacks is reported, not pushed. Fast-forward only: a branch the mirror moved is refused, a tag that differs is never overwritten, and nothing on
-    the mirror is ever deleted. Exit 1 when anything was refused or failed.
+    mirror, and a local branch the primary lacks is reported, not pushed. Fast-forward only: a branch the mirror moved
+    is refused, a tag that differs is never overwritten, and nothing on the mirror is ever deleted.
+
+    A two-way mirror (--direction two-way) carries every branch and tag of either host to the other: a branch one host
+    is behind on is fast-forwarded there, one both moved is merged without touching the checkout when it merges
+    cleanly and refused when it conflicts. Exit 1 when anything was refused or failed.
     """
 
     if not locations.workspace_found():
         raise AislandError(locations.missing_workspace_message())
-    raise SystemExit(run_sync(project, push=not dry_run))
+    raise SystemExit(run_sync(project, push=not dry_run, two_way_only=two_way))
 
 
 @workspace_group.command("convert")

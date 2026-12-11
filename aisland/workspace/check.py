@@ -32,6 +32,7 @@ PROJECT_KEYS: Tuple[str, ...] = (
     *workspace_file.PROJECT_KEYS,
     *sources.COMMITTED_KEYS,
     mirrors.MIRROR_KEY,
+    mirrors.DIRECTION_KEY,
     activation.ACTIVE_KEY,
     tracking.TRACK_KEY,
     pytest_stats.RECORD_KEY,

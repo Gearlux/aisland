@@ -29,6 +29,7 @@ from click.testing import CliRunner
 
 from aisland import locations
 from aisland.cli import main as cli_main
+from aisland.workspace import check
 from aisland.workspace import mirrors as m
 from aisland.workspace.file import FILE_NAME
 
@@ -124,6 +125,24 @@ class Workspace:
 
     def remote_url(self, name: str = "alpha") -> str:
         return self.git(self.root / name, "config", "--get", "remote.mirror.url", check=False)
+
+    def on_mirror(self, message: str, file: str = "m.txt", branch: str = BRANCH, name: str = "alpha") -> str:
+        """A commit pushed straight to the mirror's ``branch``, as someone working there would — on ``file``, so it
+        merges cleanly with the primary's commits (which change ``f.txt``) unless ``file`` is ``f.txt``."""
+        clone = self.tmp / f"mirror-clone-{name}"
+        if not clone.exists():
+            self.git(self.tmp, "clone", "-q", self.mirror_url(name), str(clone))
+        self.git(clone, "fetch", "-q", "origin")
+        if self.git(clone, "ls-remote", "origin", f"refs/heads/{branch}"):
+            self.git(clone, "switch", "-q", "-C", branch, f"origin/{branch}")
+        else:
+            self.git(clone, "switch", "-q", "-C", branch, f"origin/{BRANCH}")
+        path = clone / file
+        path.write_text((path.read_text() if path.exists() else "") + message + "\n")
+        self.git(clone, "add", file)
+        self.git(clone, "commit", "-q", "-m", message)
+        self.git(clone, "push", "-q", "origin", f"{branch}:refs/heads/{branch}")
+        return self.git(clone, "rev-parse", "HEAD")
 
 
 @pytest.fixture(scope="module")
@@ -450,6 +469,165 @@ class TestSync:
         assert ws.mirror_refs() == {}
 
 
+# --- two-way ---------------------------------------------------------------------------------
+
+
+def _ref(result: m.ProjectSync, name: str) -> m.RefResult:
+    [found] = [ref for ref in result.refs if ref.ref == name]
+    return found
+
+
+class TestTwoWayConfiguration:
+    def test_set_records_the_direction_beside_the_url(self, ws: Workspace, capsys: pytest.CaptureFixture[str]) -> None:
+        assert m.set_mirror("alpha", ws.mirror_url(), workspace_root=ws.root, direction="two-way") == 0
+
+        data = tomllib.loads((ws.root / FILE_NAME).read_text())
+        assert data["project"] == {"alpha": {"mirror": ws.mirror_url(), "mirror-direction": "two-way"}}
+        out = capsys.readouterr().out
+        assert f"mirror ⇄ {ws.mirror_url()} (two-way)" in out
+        assert "both ways" in out
+
+    def test_a_new_url_keeps_the_direction_and_push_removes_the_key(self, ws: Workspace) -> None:
+        m.set_mirror("alpha", ws.mirror_url(), workspace_root=ws.root, direction="two-way")
+        m.set_mirror("alpha", "/elsewhere/alpha.git", workspace_root=ws.root)
+        assert m.effective_direction(ws.root, "alpha") == "two-way"
+
+        m.set_mirror("alpha", "/elsewhere/alpha.git", workspace_root=ws.root, direction="push")
+        data = tomllib.loads((ws.root / FILE_NAME).read_text())
+        assert data["project"] == {"alpha": {"mirror": "/elsewhere/alpha.git"}}
+
+    def test_this_machines_direction_beats_the_committed_one_and_unset_drops_both(self, ws: Workspace) -> None:
+        m.set_mirror("alpha", ws.mirror_url(), workspace_root=ws.root, direction="two-way")
+        m.set_mirror("alpha", ws.mirror_url(), machine_only=True, workspace_root=ws.root, direction="push")
+        assert m.effective_direction(ws.root, "alpha") == "push"
+
+        m.unset_mirror("alpha", machine_only=True, workspace_root=ws.root)
+        assert m.effective_direction(ws.root, "alpha") == "two-way"
+        m.unset_mirror("alpha", workspace_root=ws.root)
+        assert not (ws.root / FILE_NAME).exists()
+        assert m.effective_direction(ws.root, "alpha") == "push"
+
+    def test_a_direction_that_is_none_of_the_two_is_warned_about_and_read_as_push(
+        self, ws: Workspace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        (ws.root / FILE_NAME).write_text('[project."alpha"]\nmirror = "/m.git"\nmirror-direction = "both"\n')
+        assert m.effective_direction(ws.root, "alpha") == "push"
+        assert "has a mirror-direction that is not push or two-way" in capsys.readouterr().err
+
+    def test_the_workspace_file_check_knows_the_key(self, ws: Workspace) -> None:
+        (ws.root / FILE_NAME).write_text('[project."alpha"]\nmirror = "/m.git"\nmirror-direction = "two-way"\n')
+        assert check.unknown_keys(ws.root) == []
+
+
+class TestTwoWaySync:
+    @pytest.fixture(autouse=True)
+    def _two_way(self, ws: Workspace) -> None:
+        m.set_mirror("alpha", ws.mirror_url(), workspace_root=ws.root, direction="two-way")
+        [first] = m.sync(workspace_root=ws.root)
+        assert first.state == "synced", first
+
+    def test_a_commit_made_on_the_mirror_reaches_the_primary(self, ws: Workspace) -> None:
+        theirs = ws.on_mirror("fix: made on bitbucket")
+
+        [result] = m.sync(workspace_root=ws.root)
+        dev = _ref(result, BRANCH)
+        assert (result.state, dev.outcome, dev.to, dev.count) == ("synced", "pushed", "primary", 1)
+        assert ws.primary_refs()[f"refs/heads/{BRANCH}"] == theirs
+
+    def test_a_commit_made_on_the_primary_reaches_the_mirror(self, ws: Workspace) -> None:
+        ours = ws.publish("alpha", "feat: made on github")
+
+        [result] = m.sync(workspace_root=ws.root)
+        dev = _ref(result, BRANCH)
+        assert (dev.outcome, dev.to, dev.count) == ("pushed", "mirror", 1)
+        assert ws.mirror_refs()[f"refs/heads/{BRANCH}"] == ours
+
+    def test_a_branch_both_moved_is_merged_and_both_hosts_get_the_merge(self, ws: Workspace) -> None:
+        ours = ws.publish("alpha", "feat: made on github")
+        theirs = ws.on_mirror("fix: made on bitbucket")
+        sub = ws.root / "alpha"
+        head, status = ws.git(sub, "rev-parse", "HEAD"), ws.git(sub, "status", "--porcelain")
+
+        [result] = m.sync(workspace_root=ws.root)
+        dev = _ref(result, BRANCH)
+        assert (result.state, dev.outcome, dev.to) == ("synced", "merged", "both")
+        assert dev.detail == "1 from the primary, 1 from the mirror"
+        merge = ws.primary_refs()[f"refs/heads/{BRANCH}"]
+        assert ws.mirror_refs()[f"refs/heads/{BRANCH}"] == merge
+        assert ws.git(sub, "rev-list", "--parents", "-n", "1", merge).split()[1:] == [ours, theirs]
+        assert ws.git(sub, "show", "-s", "--format=%s", merge) == f"Merge mirror/{BRANCH} (a local path) into {BRANCH}"
+        assert (ws.git(sub, "rev-parse", "HEAD"), ws.git(sub, "status", "--porcelain")) == (head, status)
+
+        [again] = m.sync(workspace_root=ws.root)
+        assert _ref(again, BRANCH).outcome == "in sync"
+
+    def test_a_branch_both_moved_that_conflicts_is_refused_and_neither_host_changes(self, ws: Workspace) -> None:
+        ws.publish("alpha", "feat: made on github")
+        ws.on_mirror("fix: made on bitbucket", file="f.txt")
+        before_primary, before_mirror = ws.primary_refs(), ws.mirror_refs()
+
+        [result] = m.sync(workspace_root=ws.root)
+        dev = _ref(result, BRANCH)
+        assert (result.state, dev.outcome) == ("refused", "refused")
+        assert "they conflict in f.txt" in dev.detail
+        assert f"git -C alpha fetch mirror && git -C alpha merge mirror/{BRANCH}" in dev.detail
+        assert (ws.primary_refs(), ws.mirror_refs()) == (before_primary, before_mirror)
+
+    def test_a_branch_on_one_host_only_is_created_on_the_other(self, ws: Workspace) -> None:
+        feature = ws.on_mirror("feat: a bitbucket branch", branch="feature/x")
+        ws.git(ws.seeds["alpha"], "push", "-q", "origin", f"{BRANCH}:refs/heads/dev/github-only")
+
+        [result] = m.sync(workspace_root=ws.root)
+        assert (_ref(result, "feature/x").outcome, _ref(result, "feature/x").to) == ("pushed", "primary")
+        assert (_ref(result, "dev/github-only").outcome, _ref(result, "dev/github-only").to) == ("pushed", "mirror")
+        assert ws.primary_refs()["refs/heads/feature/x"] == feature
+        assert "refs/heads/dev/github-only" in ws.mirror_refs()
+
+    def test_a_tag_on_one_host_only_is_pushed_to_the_other_and_one_that_differs_is_refused(self, ws: Workspace) -> None:
+        clone = ws.tmp / "mirror-clone-alpha"
+        ws.on_mirror("release")
+        ws.git(clone, "tag", "-a", "v0.2.0", "-m", "made on bitbucket")
+        ws.git(clone, "tag", "-f", "-a", "v0.1.0", "-m", "another v0.1.0")
+        ws.git(clone, "push", "-q", "-f", "origin", "v0.2.0", "v0.1.0")
+        theirs = ws.mirror_refs()["refs/tags/v0.1.0"]
+
+        [result] = m.sync(workspace_root=ws.root)
+        tags = _ref(result, "tags")
+        assert tags.outcome == "refused"
+        assert "v0.1.0 differs on the mirror" in tags.detail
+        assert "pushed v0.2.0 to the primary" in tags.detail
+        assert ws.primary_refs()["refs/tags/v0.2.0"] == ws.mirror_refs()["refs/tags/v0.2.0"]
+        assert ws.mirror_refs()["refs/tags/v0.1.0"] == theirs
+
+    def test_a_dry_run_merges_and_pushes_nothing(self, ws: Workspace) -> None:
+        ws.publish("alpha", "feat: made on github")
+        ws.on_mirror("fix: made on bitbucket")
+        before_primary, before_mirror = ws.primary_refs(), ws.mirror_refs()
+
+        [result] = m.sync(workspace_root=ws.root, push=False)
+        assert _ref(result, BRANCH).outcome == "to merge"
+        assert (ws.primary_refs(), ws.mirror_refs()) == (before_primary, before_mirror)
+
+    def test_a_refused_push_to_the_primary_sends_nothing_to_the_mirror(self, ws: Workspace) -> None:
+        ws.publish("alpha", "feat: made on github")
+        ws.on_mirror("fix: made on bitbucket")
+        hook = ws.origin / "alpha.git" / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\necho 'someone pushed meanwhile' >&2\nexit 1\n")
+        hook.chmod(0o755)
+        before_mirror = ws.mirror_refs()
+
+        [result] = m.sync(workspace_root=ws.root)
+        assert result.state == "failed"
+        assert "the push to the primary" in result.note and "nothing pushed to the mirror" in result.note
+        assert ws.mirror_refs() == before_mirror
+
+    def test_the_two_way_switch_leaves_one_way_mirrors_alone(self, ws: Workspace) -> None:
+        m.set_mirror("beta", str(ws.tmp / "nowhere" / "beta.git"), workspace_root=ws.root)
+
+        results = m.sync(workspace_root=ws.root, two_way_only=True)
+        assert [r.project for r in results] == ["alpha"]
+
+
 # --- CLI -------------------------------------------------------------------------------------
 
 
@@ -504,8 +682,8 @@ class TestCli:
         result = runner.invoke(cli_main, ["workspace", "configure", "mirror"])
         assert result.exit_code == 0, result.output
         lines = result.output.splitlines()
-        assert lines[0].split() == ["PROJECT", "COMMITTED", "OVERRIDE", "STATE"]
-        assert lines[1].split()[:3] == ["alpha", ws.mirror_url(), "-"]
+        assert lines[0].split() == ["PROJECT", "COMMITTED", "OVERRIDE", "DIRECTION", "STATE"]
+        assert lines[1].split()[:4] == ["alpha", ws.mirror_url(), "-", "push"]
         assert lines[1].rstrip().endswith("remote set")
 
     def test_the_listing_contacts_no_remote_and_writes_nothing(
@@ -538,6 +716,25 @@ class TestCli:
             "No project has a mirror.",
             "Set one with: aisland workspace configure mirror set <project> <url>",
         ]
+
+    def test_a_two_way_mirror_set_and_synced_through_the_cli(self, ws: Workspace) -> None:
+        runner = CliRunner()
+        command = ["workspace", "configure", "mirror", "set", "alpha", ws.mirror_url(), "--direction", "two-way"]
+        assert runner.invoke(cli_main, command).exit_code == 0
+        runner.invoke(cli_main, ["workspace", "mirror", "sync"])
+        ws.publish("alpha", "feat: made on github")
+        ws.on_mirror("fix: made on bitbucket")
+
+        result = runner.invoke(cli_main, ["workspace", "mirror", "sync", "--two-way"])
+        assert result.exit_code == 0, result.output
+        assert f"==> alpha ⇄ {ws.mirror_url()}" in result.output
+        assert f"{BRANCH:<10}merged (1 from the primary, 1 from the mirror), pushed to both" in result.output
+
+    def test_a_direction_that_is_none_of_the_two_is_refused_by_the_cli(self, ws: Workspace) -> None:
+        command = ["workspace", "configure", "mirror", "set", "alpha", ws.mirror_url(), "--direction", "both"]
+        result = CliRunner().invoke(cli_main, command)
+        assert result.exit_code == 2
+        assert not (ws.root / FILE_NAME).exists()
 
     def test_unset_through_the_cli(self, ws: Workspace) -> None:
         runner = CliRunner()

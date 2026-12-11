@@ -9,6 +9,16 @@ next release: it reads `- Unreleased` until the release dates it.
 ## [0.1.2] - Unreleased
 
 ### Added
+- **`aisland files status [PATH…]`** shows which files of a folder (the current one by default) hold their own
+  data and which are references: symlinks, hard links and APFS clones, which `ls` and `du` show as copies. APFS says
+  how much of each file other files share; with the originals' folder given too, each clone names its partner.
+  `--json` and the MCP tool `files_status` answer the same object. macOS only
+  ([files](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/files.md)).
+- **Two-way mirrors.** `aisland workspace configure mirror set <project> <url> --direction two-way` makes a mirror a
+  host people work on too: `aisland workspace mirror sync` then carries every branch and tag of either host to the
+  other, fast-forwards the one behind, and merges a branch both hosts moved when it merges cleanly — from the commits
+  alone, never touching the checkout — refusing it, with the merge to run, when it conflicts. `--two-way` syncs only
+  those mirrors; `/pull-all` runs it before it pulls ([sources](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/sources.md#two-way-mirrors)).
 - **`/detach`, `/export-session` and `/import-session`**, three agent commands of the harness. `/detach <n>` opens a
   proposed next action as a session of its own that waits for the go; `/export-session` writes a handoff of a session
   (its whole chat, a brief, each repository's branch and commit — no code) and `/import-session` restores the chat in

@@ -26,7 +26,7 @@ from aisland.workspace.projects import get_workspace_root
 #: The commands that run outside a workspace: creating one, installing a project's wheels elsewhere, the tunnel —
 #: which exists to be run on a remote box that has no workspace at all —, the doctor, which checks the machine and
 #: the Python it runs on, and the notebook cleaner, a git filter reading standard input in any repository.
-_WORKSPACE_FREE = {"workspace", "wheels", "tunnel", "doctor", "notebooks"}
+_WORKSPACE_FREE = {"workspace", "wheels", "tunnel", "doctor", "files", "notebooks"}
 
 
 class Command(click.Command):

@@ -11,12 +11,16 @@ in that project's `AGENTS.md`. The commands in `.agents/workflows/` cite these r
 
 ## Learning and persistence
 
-- **Record Corrections As Rules:** when the user corrects a behaviour, gives feedback on a mistake, suggests a better
-  way, or edits your output by hand, learn the pattern and write it down where the next session will read it: a
-  workspace-wide behaviour → the workspace `AGENTS.md`; a project invariant → that project's `AGENTS.md`; design
-  rationale → its `docs/architecture.md`. Write the rule, one line of why, and its pin (the test or code that enforces
-  it) — never the story of the correction, how often it was asked or the day it was asked. Apply recorded corrections
-  to every similar later task.
+- **Record Meaningful Suggestions As Rules:** when the user corrects a behaviour, gives feedback on a mistake,
+  suggests a better way, or edits your output by hand, and the point would change how later work is done, learn the
+  pattern and write it down where the next session will read it: a workspace-wide behaviour → the workspace
+  `AGENTS.md`; a project invariant → that project's `AGENTS.md`; design rationale → its `docs/architecture.md`. A
+  one-off request or an option picked for a single task is no rule. Write the rule, one line of why, and its pin
+  (the test or code that enforces it) — never the story of the correction, how often it was asked or the day it was
+  asked. Apply recorded rules to every similar later task.
+- **A Recorded Decision Stays Easy To Change:** a rule records the user's current choice, not a verdict. When the
+  user decides otherwise, rewrite or delete the rule in the same change — never argue from it, never keep the old
+  wording beside the new; when a rule blocks what the user now asks, name the rule and ask whether to change it.
 - **Preserve User Intent:** think twice before overwriting or reverting a change the user made by hand. A
   user-provided value (an import path, a configuration key) that differs from your earlier suggestion is an
   intentional correction: prioritize it in everything that follows.

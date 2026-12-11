@@ -125,8 +125,9 @@ def test_an_unknown_plugin_is_refused_naming_the_plugins(fake: List[Any]) -> Non
 
 def test_mirror_is_a_plugin_of_configure() -> None:
     plugin = configure.PLUGINS["mirror"]
-    assert (plugin.main.name, plugin.main.choices, plugin.options) == ("mirror", None, ())
-    assert plugin.usage() == "set PROJECT MIRROR [--machine-only]"
+    assert (plugin.main.name, plugin.main.choices) == ("mirror", None)
+    assert [(key.name, key.choices) for key in plugin.options] == [("direction", ("push", "two-way"))]
+    assert plugin.usage() == "set PROJECT MIRROR [--direction DIRECTION] [--machine-only]"
 
 
 def test_source_is_a_plugin_of_configure() -> None:

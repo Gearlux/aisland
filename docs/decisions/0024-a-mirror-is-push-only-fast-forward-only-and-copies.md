@@ -6,7 +6,8 @@ Some submodules must be visible on two hosts — a GitHub organisation and a Bit
 while work keeps happening in one place. Git's own answer, several push URLs on `origin`, makes
 every `git push` go to both, but a rejection by the second host is one `! [rejected]` line in
 the push's output, and that host then falls behind without anything reporting it. Two-way
-syncing (pulling from both) would make a second primary, with merges between the hosts.
+syncing (pulling from both) would make a second primary, with merges between the hosts. This record is a mirror's
+default, `mirror-direction = "push"`; a project worked on at both hosts sets `two-way` (record 0095).
 
 ## Decision
 

@@ -119,7 +119,7 @@ Fast-forward is guaranteed because main now contains current's tip plus the merg
 
 ## 3e. Mirrors (once, after the last project)
 
-After the last project — or after the failure that stopped the workflow, since it copies only what reached the primary — run `aisland workspace mirror sync` from the workspace root. It pushes each mirrored submodule's `dev/main`, `main`, every other branch checked out locally (as the primary has it) and tags to its second host (`aisland workspace configure mirror --help`; aisland's `docs/sources.md` → "Project Mirrors"); with no mirror configured it prints one line and does nothing. Its exit 1 (a branch or tag REFUSED, a host unreachable) changes no project's `STATUS`: it is reported below, never retried, never forced — the refusal line names the merge that fixes it, and that merge is the user's.
+After the last project — or after the failure that stopped the workflow, since it copies only what reached the primary — run `aisland workspace mirror sync` from the workspace root. It pushes each mirrored submodule's `dev/main`, `main`, every other branch checked out locally (as the primary has it) and tags to its second host — and, for a two-way mirror, carries the second host's branches and tags to the primary, merging a branch both changed when it merges cleanly (`aisland workspace configure mirror --help`; aisland's `docs/sources.md` → "Project Mirrors"); with no mirror configured it prints one line and does nothing. Its exit 1 (a branch or tag REFUSED, a host unreachable) changes no project's `STATUS`: it is reported below, never retried, never forced — the refusal line names the merge that fixes it, and that merge is the user's.
 
 ## 4. Final summary
 
@@ -140,7 +140,7 @@ app              | push-main   | 9876543      | FAILED
 - `FAILED` — stopped here.
 - `NOT RUN` — skipped because an earlier project failed.
 
-Then one row per mirror from `aisland workspace mirror sync`: project | dev/main | main | tags, in its own words (`pushed (3 commits)`, `in sync`, `REFUSED: …`).
+Then one row per mirror from `aisland workspace mirror sync`: project | dev/main | main | tags, in its own words (`pushed (3 commits)`, `merged (…), pushed to both`, `in sync`, `REFUSED: …`).
 
 ## Stop-on-failure semantics
 

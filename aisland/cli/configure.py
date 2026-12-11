@@ -56,7 +56,15 @@ def _plugin_group(plugin: configure.Plugin) -> click.Group:
             params=[
                 click.Argument(["project"], shell_complete=complete_workspace_projects),
                 click.Argument([plugin.main.name], type=choices),
-                *(click.Option([f"--{key.name}"], default=None, help=key.help) for key in plugin.options),
+                *(
+                    click.Option(
+                        [f"--{key.name}"],
+                        default=None,
+                        type=click.Choice(key.choices) if key.choices else click.STRING,
+                        help=key.help,
+                    )
+                    for key in plugin.options
+                ),
                 machine,
             ],
         )

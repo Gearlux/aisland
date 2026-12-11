@@ -21,7 +21,7 @@ Options:
 - `--debug` — Show an error's traceback, not only its Error line, and aisland's debug log on stderr.
 - `--help` — Show this message and exit.
 
-Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `jenkins`, `mcp`, `notebooks`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
+Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `files`, `jenkins`, `mcp`, `notebooks`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
 
 ### `aisland backups`
 
@@ -279,6 +279,42 @@ Check the shared .venv and the Docker/Colima setup for known recurring skew (exi
 
 Options:
 
+- `--help` — Show this message and exit.
+
+### `aisland files`
+
+```text
+aisland files [OPTIONS] COMMAND [ARGS]...
+```
+
+What the files of a folder are: their own data, or references to other files.
+
+Options:
+
+- `--help` — Show this message and exit.
+
+Commands: `status`.
+
+#### `aisland files status`
+
+```text
+aisland files status [OPTIONS] [PATHS]...
+```
+
+Show which files under PATHS (default: this folder) are references — symlinks, hard links, APFS clones — and which hold their own data. Reads only; changes nothing.
+
+A clone (`cp -c`) looks like a copy to ls, stat, du and Finder; APFS itself says how much of each file's data other files share. Give the folder a clone was made from too, and its partner is named. macOS only.
+
+```text
+aisland files status                 # this folder
+aisland files status v2 --all        # every file of v2
+aisland files status v1 v2           # v2's clones named with their files in v1
+```
+
+Options:
+
+- `--all` — List every file, those with data of their own too.
+- `--json` — Print one JSON object: every file, what it is, what it shares.
 - `--help` — Show this message and exit.
 
 ### `aisland jenkins`
@@ -1396,7 +1432,7 @@ Options:
 aisland workspace configure mirror [OPTIONS] [COMMAND] [ARGS]...
 ```
 
-A second host each project is copied to (`aisland workspace mirror sync` pushes it).
+A second host each project is copied to, or worked on too (`aisland workspace mirror sync` syncs it).
 
 Options:
 
@@ -1415,6 +1451,7 @@ Set PROJECT's mirror: The mirror's git address (ssh or https); the primary stays
 
 Options:
 
+- `--direction [push|two-way]` — push: the mirror only receives the primary's state; two-way: each host's work reaches the other, a branch both changed merged when it merges cleanly (default: as it is, else push).
 - `--machine-only` — Change this machine only (.git/config); commit nothing.
 - `--help` — Show this message and exit.
 
@@ -1616,11 +1653,14 @@ aisland workspace mirror sync [OPTIONS] [PROJECT]
 
 Push the primary's dev/main, main, every other branch checked out here and tags to PROJECT's mirror.
 
-Default: every mirror. Each branch is copied as the primary has it, so an unpushed commit never reaches the mirror, and a local branch the primary lacks is reported, not pushed. Fast-forward only: a branch the mirror moved is refused, a tag that differs is never overwritten, and nothing on the mirror is ever deleted. Exit 1 when anything was refused or failed.
+Default: every mirror. Each branch is copied as the primary has it, so an unpushed commit never reaches the mirror, and a local branch the primary lacks is reported, not pushed. Fast-forward only: a branch the mirror moved is refused, a tag that differs is never overwritten, and nothing on the mirror is ever deleted.
+
+A two-way mirror (--direction two-way) carries every branch and tag of either host to the other: a branch one host is behind on is fast-forwarded there, one both moved is merged without touching the checkout when it merges cleanly and refused when it conflicts. Exit 1 when anything was refused or failed.
 
 Options:
 
 - `--dry-run` — Fetch and show what a sync would push; push nothing.
+- `--two-way` — Only the mirrors whose direction is two-way.
 - `--help` — Show this message and exit.
 
 #### `aisland workspace projects`
