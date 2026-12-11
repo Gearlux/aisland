@@ -40,7 +40,9 @@ def main() -> None:
         subprocess.run(["cp", "-c", str(original), str(root / "v2" / "a-clone.bin")], check=True)
         subprocess.run(["cp", str(original), str(root / "v2" / "a-copy.bin")], check=True)
 
-        shown = subprocess.run([AISLAND, "files", "status", "v1", "v2"], cwd=root, capture_output=True, text=True, check=True)
+        shown = subprocess.run(
+            [AISLAND, "files", "status", "v1", "v2"], cwd=root, capture_output=True, text=True, check=True
+        )
         print(shown.stdout)
         answer = subprocess.run(
             [AISLAND, "files", "status", "--json", "v1", "v2"], cwd=root, capture_output=True, text=True, check=True
