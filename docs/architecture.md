@@ -27,7 +27,7 @@ steps of `aisland setup` in order, and each step is a module of its own.
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates` — the sets under `templates/` —, `jenkins_job_config`, `quality`, `stats_report`), `pytest_stats` (the plugin, standard library only) |
 | Wheels | `wheels/` (`build`, the run, and `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` with `filter_repo`, `install`, `unzip`) |
 | Reaching a remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
-| Diagnosis and housekeeping | `doctor`, `clean`, `convert` (`aisland workspace convert`: submodules into clones around a root project), `backups`, `probe`, `git_exclude`, `notebook_utils`, `css_colors` |
+| Diagnosis and housekeeping | `doctor`, `clean`, `convert` (`aisland workspace convert`: submodules into clones around a root project), `snapshots` (`aisland snapshot`, `aisland run`: the code frozen in a copy of the venv), `backups`, `probe`, `git_exclude`, `notebook_utils`, `css_colors` |
 | Shared plumbing | `gitcmd`, `downloads`, `pypi` (PyPI's JSON document and the release question), `errors`, `failures`, `console`, `atomic`, `server` (the MCP server) |
 
 A subject of several modules is a package. Three modules stay at the top level whatever their subject:
@@ -247,3 +247,4 @@ one shrinks to a line naming the record that replaced it.
 - [0086 — Each outside thing aisland touches has one gateway module](decisions/0086-each-outside-thing-has-one-gateway-module.md)
 - [0087 — No test reaches the real workspace or its state unless it says so](decisions/0087-no-test-reaches-the-real-workspace-or-its-state.md)
 - [0089 — What a release ships, how it is published, and what the shell files guarantee](decisions/0089-what-a-release-ships-and-what-the-shell-files-guarantee.md)
+- [0100 — A snapshot is a copy of the venv with the projects installed from their last commits](decisions/0100-a-snapshot-is-a-copy-of-the-venv-with-the-projects-installed.md)

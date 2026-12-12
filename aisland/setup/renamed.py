@@ -15,7 +15,7 @@ still there (a deactivated project's, which ``git submodule deinit`` leaves empt
 import json
 import subprocess
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from packaging.utils import canonicalize_name
 
@@ -23,14 +23,14 @@ from aisland import console
 from aisland.workspace.projects import ProjectMetadata
 
 
-def editable_installs(workspace_root: Path, uv_cmd: str) -> Dict[str, Path]:
-    """Each editable distribution of the venv setup installs into, and the folder it was installed from.
+def editable_installs(workspace_root: Path, uv_cmd: str, python: Optional[Path] = None) -> Dict[str, Path]:
+    """Each editable distribution of the venv setup installs into — or of ``python``'s, whatever venv uv would take —
+    and the folder it was installed from.
 
     Asked of the same uv from the same folder as the installs, so it reads the same venv. A uv that cannot list them
     gives none: the install that follows runs the same uv and reports the failure itself."""
-    listing = subprocess.run(
-        [uv_cmd, "pip", "list", "--editable", "--format", "json"], cwd=workspace_root, capture_output=True, text=True
-    )
+    command = [uv_cmd, "pip", "list", "--editable", "--format", "json", *(["--python", str(python)] if python else [])]
+    listing = subprocess.run(command, cwd=workspace_root, capture_output=True, text=True)
     if listing.returncode != 0:
         return {}
     return {entry["name"]: Path(entry["editable_project_location"]) for entry in json.loads(listing.stdout)}

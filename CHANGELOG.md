@@ -9,6 +9,11 @@ next release: it reads `- Unreleased` until the release dates it.
 ## [0.1.2] - Unreleased
 
 ### Added
+- **`aisland snapshot create|list|remove` and `aisland run`.** A snapshot is the workspace's code frozen: a copy of the
+  `.venv` beside the workspace with every project installed from its last commit. `aisland run <program> …` starts a
+  program from the newest one, or from `--snapshot NAME`, in the folder you are in, so a web app you use keeps working
+  while its projects are edited. A newer snapshot leaves the older one, and what runs from it, alone
+  ([snapshots](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/snapshots.md)).
 - **`aisland parity [FOLDER…]`** shows where a project's Rust port and the Python it follows have moved apart. The
   project pairs Rust files with Python modules or names in `rust/parity.toml`; `--accept` records that they agree
   (`rust/parity.lock.json`), and afterwards each pair says what changed: the Python surface, change by change, the

@@ -5,6 +5,7 @@ module each.
 from aisland.cli import files as files_cli
 from aisland.cli import parity as parity_cli
 from aisland.cli import services as services_cli
+from aisland.cli import snapshot as snapshot_cli
 from aisland.cli import toplevel as toplevel_cli
 from aisland.cli import tunnel as tunnel_cli
 from aisland.cli import wheels as wheels_cli
@@ -15,6 +16,8 @@ __all__ = ["main"]
 
 for _command in (
     workspace_cli.workspace_group,
+    snapshot_cli.snapshot_group,
+    snapshot_cli.run,
     toplevel_cli.setup,
     toplevel_cli.check,
     toplevel_cli.doctor,

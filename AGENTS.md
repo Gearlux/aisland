@@ -19,7 +19,7 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 
 | area | modules |
 |---|---|
-| Front doors | `cli/` (`_base`: `main`, `Command`, `Group`, `_WorkspaceGroup`; one module per group: `workspace` with `configure`, `editor`, `worktree`; `toplevel`, `files`, `parity`, `wheels`, `services`, `tunnel`), `server.py` (`aisland-mcp`) |
+| Front doors | `cli/` (`_base`: `main`, `Command`, `Group`, `_WorkspaceGroup`; one module per group: `workspace` with `configure`, `editor`, `worktree`; `toplevel`, `snapshot` with `run`, `files`, `parity`, `wheels`, `services`, `tunnel`), `server.py` (`aisland-mcp`) |
 | The workspace and its file | `workspace/` (`model`, `file`, `check`, `local`, `root_project`, `projects`, `gitmodules`, `clones`, `discovery`, `github`, `rust`), `locations.py`, `paths.py`, `pyproject.py`, `toml_places.py` |
 | What a project or machine chooses | `workspace/` (`activation`, `selection`, `sources` + `source_apply`, `mirrors` + `prune_record`, `tracking`, `recording`), `machine_config.py` |
 | Setting a machine up | `setup/` (`manager` the driver; steps `provision`, `installers`, `renamed`, `bashrc`, `uv_config`, `editor_files`, `mcp_config`, `env_example`, `completion`, `playwright_browser`, `git_settings`, `harness`, `claude_hooks`; `init`, `configure`, `source_commands`, `worktrees`), `git/*.sh`, `harness/`, `setup.sh` and `project.bashrc` (project root), `userspace_tools.py`, `venv.py`, `editor.py` |
@@ -27,10 +27,10 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates`, `jenkins_job_config`, `quality`, `stats_report`), `templates/`, `pytest_stats.py` |
 | Wheels | `wheels/` (`build` the run; `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` + `filter_repo`, `install`, `unzip`) |
 | A remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
-| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `parity.py` (a Rust port against its Python), `clean.py`, `convert.py`, `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
+| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `parity.py` (a Rust port against its Python), `clean.py`, `convert.py`, `snapshots.py` (the code frozen in a copy of the venv), `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
 | Shared plumbing | `gitcmd.py`, `downloads.py`, `pypi.py`, `errors.py`, `failures.py`, `console.py`, `atomic.py` |
 
-Docs pages (`docs/<topic>.md`): `workspace`, `sources`, `selections`, `git`, `worktrees`, `harness`, `services`,
+Docs pages (`docs/<topic>.md`): `workspace`, `sources`, `selections`, `git`, `worktrees`, `snapshots`, `harness`, `services`,
 `jenkins`, `ci`, `tests`, `doctor`, `files`, `parity`, `clean`, `wheels`, `tunnel`, `editor`, `mcp`, `completion`, `notebooks`,
 `commands` (rendered from the click tree), `stability` (what a release keeps), `architecture` (the map and the index).
 
@@ -41,7 +41,8 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 - **Where aisland finds things:** 0027, 0076 [wheel-mode] · 0028 [folders-as-submodules] · 0030 [aliases] · 0042 (name)
 - **The workspace file and its layers:** 0034 [workspace-file] · 0067 [workspace-format] · 0035, 0001 [sources] ·
   0045 [github-owner] · 0038 (active) · 0039 [frameworks] [config] · 0040, 0046 (manual extras) · 0036 (local root,
-  tracking) · 0037 (clones) · 0058 (failed init) · 0083 [root-project] · 0084 [worktrees]
+  tracking) · 0037 (clones) · 0058 (failed init) · 0083 [root-project] · 0084 [worktrees] ·
+  0100 [snapshots]
 - **What a project declares:** 0033 [declarations] · 0043 (system tools) · 0044 (services) · 0054 (click CLIs) ·
   0050 [env-example] · 0011 [playwright]
 - **Setup and generated files:** 0066 [manager-split] · 0091 [setup-files] · 0082 [renamed-installs] ·
@@ -67,7 +68,7 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 ### Shape of the code
 
 - **Layers are import-linter contracts** (`[tool.importlinter]` in `pyproject.toml`): `cli | server` > `doctor | clean |
-  convert` > `backups | services` > `ci` > `wheels` > `setup` > `workspace | tunnel`; every other top-level module is a
+  convert | snapshots` > `backups | services` > `ci` > `wheels` > `setup` > `workspace | tunnel`; every other top-level module is a
   leaf that imports no layer. A new top-level module joins one of the two lists; a piece a lower layer needs moves
   down, a caller moves up; a contract never changes to let an import through (`tests/test_imports.py`).
 - **Imports sit at the top; no function imports aisland**; a cycle is broken by moving the shared piece down
@@ -160,6 +161,9 @@ One module touches each outside thing; a new call goes through it, a module's ow
 - **Worktrees** [worktrees]: never a worktree folder inside a repository, a removal that drops uncommitted work or a
   branch with commits, or a hook entry of the person's changed; `create` prints the folder as its one stdout line,
   `env --hook` prints nothing (`tests/test_worktrees.py`).
+- **Snapshots** [snapshots]: never change one after `create`, start a program that is not the snapshot's, show a word
+  of what `ps` says (an environment holds secrets), or remove one a program runs from; no project but aisland's own
+  checkout stays editable in it (`tests/test_snapshots.py`).
 
 ### Choices: active, sources, selections, mirrors
 

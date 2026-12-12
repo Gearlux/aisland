@@ -21,7 +21,7 @@ Options:
 - `--debug` — Show an error's traceback, not only its Error line, and aisland's debug log on stderr.
 - `--help` — Show this message and exit.
 
-Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `files`, `jenkins`, `mcp`, `notebooks`, `parity`, `services`, `setup`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
+Commands: `backups`, `check`, `clean`, `completion`, `docker`, `doctor`, `files`, `jenkins`, `mcp`, `notebooks`, `parity`, `run`, `services`, `setup`, `snapshot`, `supervisor`, `swiftbar`, `tests`, `tunnel`, `wheels`, `workspace`.
 
 ### `aisland backups`
 
@@ -577,6 +577,19 @@ Options:
 - `--json` — Print one JSON list: a report per project.
 - `--help` — Show this message and exit.
 
+### `aisland run`
+
+```text
+aisland run [OPTIONS] COMMAND [ARGUMENTS]...
+```
+
+Run COMMAND, a program of the workspace's venv, from a snapshot of its code (`aisland snapshot create`), in this folder. Everything after COMMAND goes to the program.
+
+Options:
+
+- `--snapshot TEXT` — The snapshot to take (default: newest).
+- `--help` — Show this message and exit.
+
 ### `aisland services`
 
 ```text
@@ -696,6 +709,57 @@ Options:
 
 - `-y, --non-interactive` — Reuse this machine's saved answers; still ask about an optional project never answered.
 - `--all` — Install every extra every project defines, without asking, but those a project installs only when named ([tool.aisland] manual-extras). Computed from the projects' own [project.optional-dependencies]; does not need an extra named `all`.
+- `--help` — Show this message and exit.
+
+### `aisland snapshot`
+
+```text
+aisland snapshot [OPTIONS] COMMAND [ARGS]...
+```
+
+The workspace's code frozen at the last commit of every project, for a program that keeps running while the projects are worked on. `aisland run` starts a program from it.
+
+Options:
+
+- `--help` — Show this message and exit.
+
+Commands: `create`, `list`, `remove`.
+
+#### `aisland snapshot create`
+
+```text
+aisland snapshot create [OPTIONS] [NAME]
+```
+
+Make \<workspace\>-snapshots/NAME beside the workspace — a copy of its .venv with every project installed from its last commit — and print its folder (the progress goes to stderr). NAME is the date and time unless given.
+
+Options:
+
+- `--help` — Show this message and exit.
+
+#### `aisland snapshot list`
+
+```text
+aisland snapshot list [OPTIONS]
+```
+
+The workspace's snapshots, the oldest first: each one's folder, the commits its projects got since, and the processes that run from it.
+
+Options:
+
+- `--json` — Print the snapshots as one JSON object.
+- `--help` — Show this message and exit.
+
+#### `aisland snapshot remove`
+
+```text
+aisland snapshot remove [OPTIONS] NAME
+```
+
+Take the snapshot NAME away: refused while a program runs from it.
+
+Options:
+
 - `--help` — Show this message and exit.
 
 ### `aisland supervisor`
