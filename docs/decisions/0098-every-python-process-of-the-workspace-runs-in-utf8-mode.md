@@ -28,6 +28,8 @@ names `encoding="utf-8"` on each read is safe only for its own reads, never for 
     file, a worktree's or not, before the worktree's `PYTHONPATH` line.
   - A supervised service's process (`BaseService._process_env`) and the quality gates (`aisland check`) get it under
     the environment they are given.
+  - The CI files hold it for every stage and job that runs Python (the fact `python_env`): the `environment` block of
+    both Jenkinsfiles and the `env` of `ci.yml`. A project of Rust alone has none.
 - What these start inherits it: pytest-xdist's workers, a server's subprocesses.
 
 ## Consequences
@@ -35,6 +37,7 @@ names `encoding="utf-8"` on each read is safe only for its own reads, never for 
 - A file opened with no encoding named is UTF-8 in every thread, whatever a library does to the locale;
   `locale.getencoding()` still reports the locale's.
 - A Python started from an environment aisland did not build still runs in the locale's encoding. That covers a
-  terminal that never sourced `project.bashrc`, an editor's own test runner, and a Claude Code session in a workspace
-  without a root project, which gets no hooks. It also covers the CI files, which run on another machine.
+  terminal that never sourced `project.bashrc`, an editor's own test runner, a Claude Code session in a workspace
+  without a root project, which gets no hooks, and a CI template set of the workspace's own that does not write
+  `python_env`.
 - From Python 3.15 UTF-8 mode is the default (PEP 686), and the variable changes nothing.

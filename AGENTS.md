@@ -204,10 +204,11 @@ One module touches each outside thing; a new call goes through it, a module's ow
   guard; it names no workspace or project (`tests/test_setup_sh.py`). `project.bashrc` sets `PROJECT_ROOT` from its
   own place, sources `.env` under `set -a` and runs under bash 3.2 (`tests/test_project_bashrc.py`).
 - **Every Python process of the workspace runs in UTF-8 mode** [utf8-mode]: every environment aisland gives Python —
-  `project.bashrc`, the `SessionStart` hook's lines, a service's process, the gates — holds `venv.PYTHON_ENV`
-  unless it sets the variable already; a new place that starts Python or writes its environment takes it from there
+  `project.bashrc`, the `SessionStart` hook's lines, a service's process, the gates, the CI files — holds
+  `venv.PYTHON_ENV` unless it sets the variable already; a new place that starts Python or writes its environment
+  takes it from there
   (`tests/test_project_bashrc.py`, `tests/test_worktrees.py`, `tests/test_declared_services.py`,
-  `tests/test_quality.py`).
+  `tests/test_quality.py`, `tests/test_jenkins_scaffold.py`).
 - **Setup installs a dependency cycle in ONE `uv pip install`** and skips, naming, the dependents of a failure
   (`projects.install_groups`); never a per-project loop or a second dependency graph [setup-files]
   (`tests/test_install_groups.py`).

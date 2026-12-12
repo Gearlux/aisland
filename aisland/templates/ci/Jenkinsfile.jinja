@@ -13,7 +13,8 @@
         VENV_PATH = "${WORKSPACE}/.venv"
         VENV_BIN = "${VENV_PATH}/bin"
         FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 = 'true'
-    }
+<% for name, value in python_env.items() %>        <[ name ]> = '<[ value ]>'
+<% endfor %>    }
 
     stages {
         stage('Initialize') {

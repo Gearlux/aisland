@@ -19,10 +19,12 @@ from typing import Any, Iterator, List, Optional
 
 import click
 import pytest
+import yaml
 
 from aisland import locations
 from aisland.ci import ci_scaffold
 from aisland.ci.ci_scaffold import STAGE_LIMITS, TIMED_OUT_MESSAGE
+from aisland.venv import PYTHON_ENV
 from tests.records import NO_JENKINS
 
 
@@ -660,6 +662,20 @@ class TestTheWorkflowActionsRunOnNode24:
         }
 
 
+def test_ci_runs_python_with_the_environment_the_workspace_gives_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Aisland rule "Every Python process of the workspace runs in UTF-8 mode": a CI run reads a text file as this
+    machine does. Said once per file, for every stage and job of it."""
+    files = _scaffolded(monkeypatch, tmp_path, _make_pyproject_with_all_optional_stages)
+    assert yaml.safe_load(files["ci.yml"])["env"] == PYTHON_ENV
+    for name in ("Jenkinsfile", "Jenkinsfile.local"):
+        block = files[name].split("    environment {\n", 1)[1].split("    }\n", 1)[0]
+        assert block.splitlines()[-len(PYTHON_ENV) :] == [
+            f"        {key} = '{value}'" for key, value in PYTHON_ENV.items()
+        ]
+
+
 @pytest.mark.parametrize("make", [_make_pyproject, _make_pyproject_with_slow_marker], ids=["plain", "slow marker"])
 def test_every_coverage_run_measures_branches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, make: Any) -> None:
     """Workspace rule "Keep Branch Coverage On": each file's coverage run measures branches, not lines only."""
@@ -982,6 +998,7 @@ class TestTheStackGeneratesPythonRustAndMixedPipelines:
             assert "cargo clippy --all-targets --all-features -- -D warnings" in content, relative
             assert "cargo test --all-features" in content, relative
             assert "pytest" not in content and "VENV_PATH" not in content and "setup-python" not in content, relative
+            assert "PYTHONUTF8" not in content, relative
             assert "dir('.')" not in content, relative
 
     def test_precedence_cli_overrides_project_overrides_workspace_overrides_auto(

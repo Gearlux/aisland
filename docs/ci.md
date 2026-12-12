@@ -300,6 +300,7 @@ The facts a template reads:
 | `node_tests` | the project's folders whose `package.json` has a `test` script, relative and sorted (empty: none) |
 | `rust_folders` | the project's Cargo workspace or standalone package roots (`Cargo.toml`), relative and sorted (`"."` at project root; empty: none) |
 | `stack` | the resolved language stack CI runs (`"python"`, `"rust"`, or `"mixed"`) |
+| `python_env` | the environment every Python process of the workspace runs with, by name (`PYTHONUTF8`: `1`) |
 | `browser` | the browser a `playwright` dev dependency needs, or none |
 | `unreleased`, `unreleased_owners` | the workspace dependencies not on PyPI, by name — each installs with `--no-deps`, and the same workspace writes the same files on every machine (`dep.name`, `dep.url`, `dep.ref`), and their owners |
 | `token_owner`, `token_secret` | the GitHub owner whose private repositories CI clones with an app token, and its secrets' prefix |

@@ -37,6 +37,7 @@ import jinja2
 from aisland import locations
 from aisland.errors import AislandError
 from aisland.toml_places import FORMAT_KEY, Where, format_refusal, key_line, table_line
+from aisland.venv import PYTHON_ENV
 from aisland.workspace import file as workspace_file
 
 logger = logging.getLogger(__name__)
@@ -108,6 +109,8 @@ class Facts:
     rust_folders: List[str] = field(default_factory=list)
     #: The resolved language stack CI runs (``"python"``, ``"rust"``, or ``"mixed"``) — defaulted to ``"python"``.
     stack: str = "python"
+    #: The environment CI gives every Python process it runs, as the workspace gives its own (``PYTHONUTF8``).
+    python_env: Dict[str, str] = field(default_factory=lambda: dict(PYTHON_ENV))
 
 
 @dataclass(frozen=True)
