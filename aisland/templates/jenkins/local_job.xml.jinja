@@ -1,9 +1,9 @@
-{#- The config.xml of a project's local job, its Jenkinsfile.local embedded (jenkins_jobs.local_job_config). Every {{ value }} is escaped as XML text
+{#- The config.xml of one of a project's two local jobs, its Jenkinsfile.local embedded (jenkins_jobs.local_job_config). Every {{ value }} is escaped as XML text
     (jenkins_jobs.render_job): pass it as written, never escaped. -#}
 <?xml version='1.1' encoding='UTF-8'?>
 <flow-definition plugin="workflow-job">
   <actions/>
-  <description>Local development pipeline for {{ project }}</description>
+  <description>{{ description }}</description>
   <keepDependencies>false</keepDependencies>
   <properties>
     <org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty/>

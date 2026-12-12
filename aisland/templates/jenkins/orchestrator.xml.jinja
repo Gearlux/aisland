@@ -1,4 +1,4 @@
-{#- The config.xml of the orchestrator, the CI one or the local one (jenkins_jobs._orchestrator_config). Every {{ value }} is escaped as XML text
+{#- The config.xml of an orchestrator: the CI one or one of the two local ones, of which one runs nightly (jenkins_jobs._orchestrator_config). Every {{ value }} is escaped as XML text
     (jenkins_jobs.render_job): pass it as written, never escaped. -#}
 <?xml version='1.1' encoding='UTF-8'?>
 <flow-definition plugin="workflow-job">
@@ -7,7 +7,7 @@
   <keepDependencies>false</keepDependencies>
   <properties>
     <org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty/>
-{%- if local %}
+{%- if nightly %}
     <org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty>
       <triggers>
         <hudson.triggers.TimerTrigger>
@@ -15,6 +15,8 @@
         </hudson.triggers.TimerTrigger>
       </triggers>
     </org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty>
+{%- endif %}
+{%- if local %}
     <hudson.model.ParametersDefinitionProperty>
       <parameterDefinitions>
         <hudson.model.BooleanParameterDefinition>

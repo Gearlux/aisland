@@ -1,6 +1,6 @@
 """The morning report of the local Jenkins' nightly runs — what failed, written down, and a notification.
 
-The workspace's two test runs: the local orchestrator (`<workspace>.local`) builds every
+The workspace's two test runs: the local orchestrator of the last commits (`<workspace>.committed`) builds every
 project at 01:00 with its slow tests; a manual build runs the fast tests only. A night's failure must not wait for
 somebody to open Jenkins, so the `<workspace>.nightly-check` job runs `aisland tests nightly` each weekday at 09:30
 (`NIGHTLY_CHECK_CRON`): it reads every timer run of the orchestrator since the previous report from the Jenkins API,
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 from aisland import paths
-from aisland.ci.jenkins_job_config import NIGHTLY_CRON
+from aisland.ci.jenkins_job_config import COMMITTED, NIGHTLY_CRON
 from aisland.errors import AislandError
 from aisland.services.jenkins import JenkinsService
 from aisland.workspace.projects import get_workspace_name
@@ -109,8 +109,8 @@ def jenkins_url() -> str:
 
 
 def orchestrator_job() -> str:
-    """The local orchestrator's job name, `<workspace>.local`."""
-    return f"{get_workspace_name()}.local"
+    """The job that runs every night: the orchestrator of the last commits, `<workspace>.committed`."""
+    return f"{get_workspace_name()}{COMMITTED}"
 
 
 @dataclass
@@ -145,6 +145,11 @@ class NightlyRun:
     url: str
     projects: List[ProjectBuild]
 
+    @property
+    def built_nothing(self) -> bool:
+        """The run ended before it built a project: its first stage, which takes the commits, failed."""
+        return not self.building and not self.projects and self.result != "SUCCESS"
+
 
 @dataclass
 class NightlyReport:
@@ -165,7 +170,7 @@ class NightlyReport:
         """Jenkins answered, a nightly run happened, it finished, and every project passed."""
         if self.jenkins_error is not None or not self.runs:
             return False
-        return not any(run.building for run in self.runs) and not self.failed
+        return not any(run.building or run.built_nothing for run in self.runs) and not self.failed
 
     def notification(self, where: str) -> Optional[str]:
         """One line, leading with what failed; None for a green night."""
@@ -181,13 +186,18 @@ class NightlyReport:
             return f"nightly {day}: {self.orchestrator} #{building[-1].number} is still building ({running} running) — {where}"
         if self.ok:
             return None
+        nothing = [run for run in self.runs if run.built_nothing]
+        if nothing and not self.failed:
+            return (
+                f"nightly {day}: {self.orchestrator} #{nothing[-1].number} failed before it built a project — {where}"
+            )
         total = sum(len(run.projects) for run in self.runs)
         head = f"nightly {day}: {len(self.failed)} of {total} failed — "
         tail = f" — {where}"
         items: List[str] = []
         room = NOTIFICATION_LIMIT - len(head) - len(tail)
         for index, build in enumerate(self.failed):
-            item = f"{build.job.removesuffix('.local')} ({_what_failed(build)})"
+            item = f"{build.job.removesuffix(COMMITTED)} ({_what_failed(build)})"
             rest = len(self.failed) - index
             more = f", +{rest - 1} more" if rest > 1 else ""
             if len(", ".join(items + [item])) + len(more) > room:
@@ -242,7 +252,7 @@ def build_report(api: Api, orchestrator: str, since: datetime, now: datetime) ->
         if not nights:
             return report
         jobs = [j["name"] for j in (api.json("api/json?tree=jobs[name]") or {}).get("jobs", [])]
-        projects = sorted(j for j in jobs if j.endswith(".local") and j != orchestrator)
+        projects = sorted(j for j in jobs if j.endswith(COMMITTED) and j != orchestrator)
         started = {job: (api.json(f"job/{job}/api/json?tree={_BUILDS}") or {}).get("builds", []) for job in projects}
         for night in nights:
             run = NightlyRun(
@@ -330,6 +340,8 @@ def render_markdown(report: NightlyReport) -> str:
         ]
         lines += [run.url, "", "| project | result | duration |", "|---|---|---|"]
         lines += [f"| {p.job} | {p.result or 'building'} | {p.minutes:g} min |" for p in run.projects]
+        if run.built_nothing:
+            lines += ["", f"**No project was built:** the run failed before its first phase. {run.url}console"]
         for project in run.projects:
             if project.passed or project.result is None:
                 continue

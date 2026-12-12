@@ -162,6 +162,7 @@ layers = [
     "aisland.cli | aisland.server",
     "aisland.doctor | aisland.clean | aisland.convert | aisland.snapshots",
     "aisland.backups | aisland.services",
+    "aisland.committed",
     "aisland.ci",
     "aisland.wheels",
     "aisland.setup",
@@ -180,8 +181,8 @@ source_modules = [
     "aisland.venv",
 ]
 forbidden_modules = [
-    "aisland.backups", "aisland.ci", "aisland.clean", "aisland.cli", "aisland.convert", "aisland.doctor",
-    "aisland.server", "aisland.services", "aisland.setup", "aisland.snapshots", "aisland.tunnel", "aisland.wheels", "aisland.workspace",
+    "aisland.backups", "aisland.ci", "aisland.clean", "aisland.cli", "aisland.committed", "aisland.convert",
+    "aisland.doctor", "aisland.server", "aisland.services", "aisland.setup", "aisland.snapshots", "aisland.tunnel", "aisland.wheels", "aisland.workspace",
 ]
 
 [[tool.importlinter.contracts]]

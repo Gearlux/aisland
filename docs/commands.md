@@ -329,7 +329,21 @@ Options:
 
 - `--help` — Show this message and exit.
 
-Commands: `info`, `init`, `remove`, `reset`, `restart`, `scaffold`, `start`, `status`, `stop`, `templates`.
+Commands: `checkout`, `info`, `init`, `remove`, `reset`, `restart`, `scaffold`, `start`, `status`, `stop`, `templates`.
+
+#### `aisland jenkins checkout`
+
+```text
+aisland jenkins checkout [OPTIONS]
+```
+
+Bring the folder the local Jenkins builds the last commits in to every project's newest one.
+
+The folder is \<workspace\>-committed, beside the workspace; a commit needs no push, and uncommitted files are left out. The `.committed` jobs run this as their first stage. While a build that uses the folder still runs, its commits stay.
+
+Options:
+
+- `--help` — Show this message and exit.
 
 #### `aisland jenkins info`
 
@@ -353,7 +367,7 @@ Initialize Jenkins with Multi-branch pipelines for a project or all projects.
 
 Options:
 
-- `--local` — Initialize pipeline using local filesystem path and Jenkinsfile.local.
+- `--local` — Two jobs per Jenkinsfile.local instead: \<project\>.local builds your folder as it is, \<project\>.committed its last commit.
 - `--help` — Show this message and exit.
 
 #### `aisland jenkins remove`
@@ -933,7 +947,7 @@ aisland tests nightly [OPTIONS]
 
 Report the local Jenkins' nightly runs since the previous report; exit 1 when one failed or none ran.
 
-Reads every 01:00 run of the orchestrator (`<workspace>.local`) started since the previous report, writes `.aisland/data/nightly/<date>.md` (`aisland/data/` from a checkout) — each project's result, a failed one's stage, tests and error lines — and shows a desktop notification when a night failed, had no run, or is still building. The `<workspace>.nightly-check` Jenkins job runs it each weekday at 09:30.
+Reads every 01:00 run of the orchestrator (`<workspace>.committed`) started since the previous report, writes `.aisland/data/nightly/<date>.md` (`aisland/data/` from a checkout) — each project's result, a failed one's stage, tests and error lines — and shows a desktop notification when a night failed, had no run, or is still building. The `<workspace>.nightly-check` Jenkins job runs it each weekday at 09:30.
 
 ```text
 aisland tests nightly

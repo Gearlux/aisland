@@ -64,6 +64,16 @@ next release: it reads `- Unreleased` until the release dates it.
   ([harness](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/harness.md#agent-commands-and-rules-in-every-workspace-the-harness)).
 
 ### Changed
+- **The local Jenkins also builds the last commits.** `aisland jenkins init --local` seeds a second job per project:
+  `<project>.local` builds your folder as it is, `<project>.committed` its last commit on this machine, in
+  `<workspace>-committed` beside the workspace. Nothing needs a push, uncommitted files are left out and counted, and a
+  run of `<workspace>.committed` tests one state from its start to its end. `aisland jenkins checkout` brings that folder
+  to the last commits by hand. Write each project's file again with `aisland jenkins scaffold --force`, then run
+  `aisland jenkins init --local` once
+  ([jenkins](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/jenkins.md#your-folders-or-the-last-commits)).
+- **The 01:00 run is `<workspace>.committed`'s**, and `aisland tests nightly` reports it: a file saved half way no longer
+  fails the night. `<workspace>.local` runs when you start it.
+- **`aisland tests nightly` reports a night that built no project** as a failed one.
 - **A harness set that lives in the workspace — a project's or a folder's — is linked**, from a wheel too: a copy kept
   an edit made through the workspace's `.agents/` from reaching the set
   ([harness](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/harness.md#agent-commands-and-rules-in-every-workspace-the-harness)).

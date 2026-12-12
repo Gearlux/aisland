@@ -80,7 +80,7 @@ def recorded_init(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytes
             jenkins_settings, "setup_global_properties", lambda home: calls.append("setup_global_properties")
         )
         monkeypatch.setattr(
-            jobs, "_create_orchestrator_job", lambda home, local, names: calls.append("orchestrator job")
+            jobs, "_create_orchestrator_job", lambda home, suffix, names: calls.append(f"orchestrator job{suffix}")
         )
         monkeypatch.setattr(jobs, "_create_nightly_check_job", lambda home: calls.append("nightly-check job"))
         monkeypatch.setattr(job_config, "local_job_config", lambda *a: "<flow-definition/>")
@@ -100,7 +100,8 @@ def test_a_jenkins_not_running_is_warm_started_stopped_before_the_writes_and_col
 ) -> None:
     calls, _ = recorded_init(running=False)
     assert calls == [
-        "orchestrator job",
+        "orchestrator job.local",
+        "orchestrator job.committed",
         "nightly-check job",
         "launch (config.xml absent)",
         "waited, config.xml appeared",
@@ -114,7 +115,8 @@ def test_a_jenkins_not_running_is_warm_started_stopped_before_the_writes_and_col
 def test_a_running_jenkins_is_stopped_before_the_writes_and_not_warm_started(recorded_init: InitRun) -> None:
     calls, _ = recorded_init(running=True)
     assert calls == [
-        "orchestrator job",
+        "orchestrator job.local",
+        "orchestrator job.committed",
         "nightly-check job",
         "stop (config.xml present)",
         "setup_dashboard_view",

@@ -42,7 +42,7 @@ def _orchestrator_build(
         "building": building,
         "timestamp": _ms(when),
         "duration": 0 if building else 90 * 60_000,
-        "url": f"http://jenkins.test/job/ws.local/{number}/",
+        "url": f"http://jenkins.test/job/ws.committed/{number}/",
         "actions": [{"causes": [{"_class": cause}]}, {}],
     }
 
@@ -55,7 +55,7 @@ def _project_build(job: str, number: int, upstream: int, result: Optional[str] =
         "timestamp": _ms(NIGHT + timedelta(minutes=number)),
         "duration": 3 * 60_000,
         "url": f"http://jenkins.test/job/{job}/{number}/",
-        "actions": [{"causes": [{"upstreamProject": "ws.local", "upstreamBuild": upstream}]}],
+        "actions": [{"causes": [{"upstreamProject": "ws.committed", "upstreamBuild": upstream}]}],
     }
 
 
@@ -91,18 +91,21 @@ def _night(orchestrator_builds: Optional[List[Dict[str, Any]]] = None) -> FakeJe
     ]
     answers: Dict[str, Any] = {
         "api/json": {
-            "jobs": [{"name": n} for n in ("ws.local", "ws.nightly-check", "alpha.local", "beta.local", "gamma.local")]
+            "jobs": [
+                {"name": n}
+                for n in ("ws.committed", "ws.nightly-check", "alpha.committed", "beta.committed", "gamma.committed")
+            ]
         },
-        "job/ws.local/api/json": {"builds": builds},
-        "job/alpha.local/api/json": {
-            "builds": [_project_build("alpha.local", 10, 26), _project_build("alpha.local", 9, 25, "FAILURE")]
+        "job/ws.committed/api/json": {"builds": builds},
+        "job/alpha.committed/api/json": {
+            "builds": [_project_build("alpha.committed", 10, 26), _project_build("alpha.committed", 9, 25, "FAILURE")]
         },
-        "job/beta.local/api/json": {"builds": [_project_build("beta.local", 5, 26, "FAILURE")]},
-        "job/gamma.local/api/json": {"builds": [_project_build("gamma.local", 7, 26, "FAILURE")]},
-        "job/beta.local/5/wfapi/describe": {
+        "job/beta.committed/api/json": {"builds": [_project_build("beta.committed", 5, 26, "FAILURE")]},
+        "job/gamma.committed/api/json": {"builds": [_project_build("gamma.committed", 7, 26, "FAILURE")]},
+        "job/beta.committed/5/wfapi/describe": {
             "stages": [{"name": "Unit Tests", "status": "SUCCESS"}, {"name": "Slow Tests", "status": "FAILED"}]
         },
-        "job/beta.local/5/testReport/api/json": {
+        "job/beta.committed/5/testReport/api/json": {
             "suites": [
                 {
                     "cases": [
@@ -128,17 +131,17 @@ def _night(orchestrator_builds: Optional[List[Dict[str, Any]]] = None) -> FakeJe
                 }
             ]
         },
-        "job/gamma.local/7/wfapi/describe": {"stages": [{"name": "Black", "status": "FAILED"}]},
+        "job/gamma.committed/7/wfapi/describe": {"stages": [{"name": "Black", "status": "FAILED"}]},
     }
     texts = {
-        "job/gamma.local/7/consoleText": "+ black --check --diff gamma tests\n"
+        "job/gamma.committed/7/consoleText": "+ black --check --diff gamma tests\n"
         "would reformat /ws/gamma/tests/test_a.py\nOh no! 💥 💔 💥\n1 file would be reformatted.\n"
     }
     return FakeJenkins(answers, texts)
 
 
 def _report(api: FakeJenkins, since: datetime = NOW - timedelta(hours=24)) -> nightly.NightlyReport:
-    return nightly.build_report(api, "ws.local", since=since, now=NOW)
+    return nightly.build_report(api, "ws.committed", since=since, now=NOW)
 
 
 # --------------------------------------------------------------------------
@@ -151,15 +154,17 @@ def test_the_report_names_each_project_of_the_nightly_run_and_what_failed() -> N
     (run,) = report.runs
     assert run.number == 26 and run.result == "FAILURE"
     by_job = {p.job: p for p in run.projects}
-    assert sorted(by_job) == ["alpha.local", "beta.local", "gamma.local"]
-    assert by_job["alpha.local"].number == 10 and by_job["alpha.local"].result == "SUCCESS"  # #9 was the manual run's
-    beta = by_job["beta.local"]
+    assert sorted(by_job) == ["alpha.committed", "beta.committed", "gamma.committed"]
+    assert (
+        by_job["alpha.committed"].number == 10 and by_job["alpha.committed"].result == "SUCCESS"
+    )  # #9 was the manual run's
+    beta = by_job["beta.committed"]
     assert beta.failed_stage == "Slow Tests"
     assert [(t.name, t.error) for t in beta.failed_tests] == [
         ("tests.test_ref::test_file[a]", "AssertionError: residual 0.3 %"),
         ("tests.test_ref::test_file[b]", "ValueError: no burst"),
     ]
-    gamma = by_job["gamma.local"]
+    gamma = by_job["gamma.committed"]
     assert gamma.failed_stage == "Black" and gamma.gate_lines == ["would reformat /ws/gamma/tests/test_a.py"]
     assert not report.ok
 
@@ -185,7 +190,19 @@ def test_a_run_before_the_window_is_left_out() -> None:
 def test_a_run_still_building_is_reported_not_judged() -> None:
     report = _report(_night([_orchestrator_build(26, NIGHT, TIMER, result=None, building=True)]))
     assert not report.ok
-    assert (report.notification("x.md") or "").startswith("nightly 10-07: ws.local #26 is still building")
+    assert (report.notification("x.md") or "").startswith("nightly 10-07: ws.committed #26 is still building")
+
+
+def test_a_run_that_failed_before_its_first_project_is_a_finding() -> None:
+    """Its first stage takes the commits; when that fails no project is built, so no project's failure says so."""
+    api = _night([_orchestrator_build(27, NIGHT, TIMER, result="FAILURE")])
+    report = _report(api)
+    assert not report.ok and report.failed == []
+    assert report.notification("r.md") == "nightly 10-07: ws.committed #27 failed before it built a project — r.md"
+    assert (
+        "**No project was built:** the run failed before its first phase. http://jenkins.test/job/ws.committed/27/console"
+        in nightly.render_markdown(report)
+    )
 
 
 def test_jenkins_not_answering_is_the_finding() -> None:
@@ -196,7 +213,7 @@ def test_jenkins_not_answering_is_the_finding() -> None:
 
 def test_a_green_night_is_quiet() -> None:
     api = _night([_orchestrator_build(26, NIGHT, TIMER)])
-    for job in ("beta.local", "gamma.local"):
+    for job in ("beta.committed", "gamma.committed"):
         api.answers[f"job/{job}/api/json"] = {"builds": []}
     report = _report(api)
     assert report.ok and report.notification("x.md") is None
@@ -208,18 +225,20 @@ def test_the_notification_leads_with_what_failed_and_stays_short() -> None:
         "nightly 10-07: 2 of 3 failed — beta (2 tests), gamma (black) — aisland/data/nightly/2026-10-07.md"
     )
     many = _night()
-    many.answers["api/json"]["jobs"] += [{"name": f"p{i}.local"} for i in range(30)]
+    many.answers["api/json"]["jobs"] += [{"name": f"p{i}.committed"} for i in range(30)]
     for i in range(30):
-        many.answers[f"job/p{i}.local/api/json"] = {"builds": [_project_build(f"p{i}.local", 1, 26, "FAILURE")]}
+        many.answers[f"job/p{i}.committed/api/json"] = {"builds": [_project_build(f"p{i}.committed", 1, 26, "FAILURE")]}
     assert len(_report(many).notification("aisland/data/nightly/2026-10-07.md") or "") <= 200
 
 
 def test_the_markdown_shows_each_failure_verbatim_with_its_build() -> None:
     text = nightly.render_markdown(_report(_night()))
     assert "# Nightly runs — 2026-10-07" in text
-    assert "## ws.local #26 — 2026-10-07 01:00, FAILURE" in text
-    assert "| alpha.local | SUCCESS | 3 min |" in text
-    assert "### beta.local #5 — FAILURE in Slow Tests" in text and "http://jenkins.test/job/beta.local/5/" in text
+    assert "## ws.committed #26 — 2026-10-07 01:00, FAILURE" in text
+    assert "| alpha.committed | SUCCESS | 3 min |" in text
+    assert (
+        "### beta.committed #5 — FAILURE in Slow Tests" in text and "http://jenkins.test/job/beta.committed/5/" in text
+    )
     assert "- `tests.test_ref::test_file[a]` — AssertionError: residual 0.3 %" in text
     assert "    would reformat /ws/gamma/tests/test_a.py" in text
 
@@ -247,11 +266,11 @@ def test_a_check_writes_the_dated_report_and_notifies_on_a_failure(
 ) -> None:
     sent: List[str] = []
     monkeypatch.setattr(nightly, "notify_desktop", sent.append)
-    report, status = nightly.run_nightly(api=_night(), nightly_dir=tmp_path, now=NOW, orchestrator="ws.local")
+    report, status = nightly.run_nightly(api=_night(), nightly_dir=tmp_path, now=NOW, orchestrator="ws.committed")
     assert status == 1
     assert (tmp_path / "2026-10-07.md").read_text() == nightly.render_markdown(report)
     assert sent == [report.notification(str(tmp_path / "2026-10-07.md"))]
-    nightly.run_nightly(api=_night(), nightly_dir=tmp_path, now=NOW, orchestrator="ws.local", notify=False)
+    nightly.run_nightly(api=_night(), nightly_dir=tmp_path, now=NOW, orchestrator="ws.committed", notify=False)
     assert len(sent) == 1
 
 
@@ -259,9 +278,9 @@ def test_a_green_check_exits_zero_and_sends_nothing(tmp_path: Path, monkeypatch:
     sent: List[str] = []
     monkeypatch.setattr(nightly, "notify_desktop", sent.append)
     api = _night([_orchestrator_build(26, NIGHT, TIMER)])
-    for job in ("beta.local", "gamma.local"):
+    for job in ("beta.committed", "gamma.committed"):
         api.answers[f"job/{job}/api/json"] = {"builds": []}
-    _, status = nightly.run_nightly(api=api, nightly_dir=tmp_path, now=NOW, orchestrator="ws.local")
+    _, status = nightly.run_nightly(api=api, nightly_dir=tmp_path, now=NOW, orchestrator="ws.committed")
     assert status == 0 and sent == []
 
 
@@ -313,7 +332,7 @@ def test_the_cli_prints_the_report_as_json_and_exits_one_on_a_failure(
     monkeypatch.setattr(nightly, "report_dir", lambda: tmp_path)
     monkeypatch.setattr(nightly, "jenkins_url", lambda: "http://jenkins.test/")
     monkeypatch.setattr(nightly, "JenkinsApi", lambda url: _night())
-    monkeypatch.setattr(nightly, "orchestrator_job", lambda: "ws.local")
+    monkeypatch.setattr(nightly, "orchestrator_job", lambda: "ws.committed")
     monkeypatch.setattr(nightly, "notify_desktop", lambda message: None)
     result = CliRunner().invoke(main, ["tests", "nightly", "--json", "--no-notify"])
     assert result.exit_code == 1, result.output
@@ -362,15 +381,15 @@ def test_a_timed_out_stage_is_reported_with_its_limit() -> None:
     line = _timed_out_line("Slow Tests", 60)
     api = FakeJenkins(
         {
-            "api/json": {"jobs": [{"name": n} for n in ("ws.local", "beta.local")]},
-            "job/ws.local/api/json": {"builds": [_orchestrator_build(26, NIGHT, TIMER, result="FAILURE")]},
-            "job/beta.local/api/json": {"builds": [_project_build("beta.local", 5, 26, "FAILURE")]},
-            "job/beta.local/5/wfapi/describe": {
+            "api/json": {"jobs": [{"name": n} for n in ("ws.committed", "beta.committed")]},
+            "job/ws.committed/api/json": {"builds": [_orchestrator_build(26, NIGHT, TIMER, result="FAILURE")]},
+            "job/beta.committed/api/json": {"builds": [_project_build("beta.committed", 5, 26, "FAILURE")]},
+            "job/beta.committed/5/wfapi/describe": {
                 "stages": [{"name": "Unit Tests", "status": "SUCCESS"}, {"name": "Slow Tests", "status": "FAILED"}]
             },
         },
         {
-            "job/beta.local/5/consoleText": "+ pytest tests -m slow --junitxml=slow-test-report.xml\n"
+            "job/beta.committed/5/consoleText": "+ pytest tests -m slow --junitxml=slow-test-report.xml\n"
             "tests/test_reference.py ......\nCancelling nested steps due to timeout\n"
             "Sending interrupt signal to process\nAfter 20s process did not stop\n[Pipeline] error\n"
             f"[Pipeline] End of Pipeline\nERROR: {line}\nFinished: FAILURE\n"
@@ -382,7 +401,7 @@ def test_a_timed_out_stage_is_reported_with_its_limit() -> None:
     assert beta.timed_out == line
     assert report.notification("x.md") == "nightly 10-07: 1 of 1 failed — beta (timed out after 60 min) — x.md"
     text = nightly.render_markdown(report)
-    assert "### beta.local #5 — FAILURE in Slow Tests" in text and f"\n{line}\n" in text
+    assert "### beta.committed #5 — FAILURE in Slow Tests" in text and f"\n{line}\n" in text
 
 
 def test_a_build_failing_any_other_way_reads_as_before() -> None:

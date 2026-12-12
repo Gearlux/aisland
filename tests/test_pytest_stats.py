@@ -208,8 +208,8 @@ def test_a_run_outside_the_workspace_records_nothing(
 def test_a_jenkins_build_is_left_to_jenkins_own_record(
     pytester: pytest.Pytester, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The local Jenkins builds IN the project folder (`customWorkspace`) with the workspace `.venv`, so the plugin
-    loads there too; its JUnit record is what the report reads for CI, and recording the run again would count it twice.
+    """The local Jenkins builds in a workspace folder of its own (`aisland jenkins checkout`) with the workspace's
+    packages, so the plugin loads there too; its JUnit record is what the report reads for CI, and recording the run again would count it twice.
     """
     monkeypatch.setenv("JENKINS_URL", "http://localhost:9080/")
     _run(pytester)

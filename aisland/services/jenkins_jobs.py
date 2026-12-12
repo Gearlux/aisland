@@ -1,8 +1,9 @@
 """The Jenkins jobs aisland seeds: ``aisland jenkins init [--local]`` and ``aisland jenkins reset <project>``.
 
-A multibranch job per project with a ``Jenkinsfile`` (or, with ``--local``, a pipeline job per project with a
-``Jenkinsfile.local``, its script embedded), the orchestrator that builds them all in dependency order and the local
-``<workspace>.nightly-check`` job, each written into the Jenkins home it is handed (``JenkinsService().service_data_dir``);
+A multibranch job per project with a ``Jenkinsfile`` and the orchestrator that builds them all in dependency order; or,
+with ``--local``, two pipeline jobs per project with a ``Jenkinsfile.local``, its script embedded — ``<project>.local``
+builds in the folder people work in, ``<project>.committed`` the last commits — an orchestrator over each set and the
+``<workspace>.nightly-check`` job; each written into the Jenkins home it is handed (``JenkinsService().service_data_dir``);
 only :func:`init_pipelines` starts and stops the service around them. What each job's ``config.xml`` holds is
 :mod:`aisland.ci.jenkins_job_config`'s, the home's own settings (the dashboard, the global properties, anonymous
 read) :mod:`aisland.services.jenkins_settings`'; the service itself is :mod:`aisland.services.jenkins`.
@@ -20,7 +21,7 @@ from aisland import atomic, console, failures, gitcmd
 from aisland.ci import ci_scaffold
 from aisland.ci import jenkins_job_config as job_config
 from aisland.errors import AislandError
-from aisland.services import jenkins_settings
+from aisland.services import jenkins_checkout, jenkins_settings
 from aisland.workspace.model import Workspace
 from aisland.workspace.projects import get_workspace_name, get_workspace_root
 
@@ -29,10 +30,13 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+#: The two jobs `--local` seeds per project, and the two orchestrators, by the end of their names.
+_LOCAL_JOBS = (job_config.LOCAL, job_config.COMMITTED)
+
 
 def init_pipelines(service: "JenkinsService", project_name: Optional[str] = None, local: bool = False) -> None:
     """Seed ``service``'s Jenkins: a job per project — a multibranch pipeline per ``Jenkinsfile``, or with ``local`` a
-    pipeline job per ``Jenkinsfile.local``, its script embedded — the orchestrator over them, the nightly check
+    two pipeline jobs per ``Jenkinsfile.local`` (:data:`_LOCAL_JOBS`) — the orchestrator over them, the nightly check
     (``local``), the dashboard and the workspace's properties; Jenkins is stopped while its files change."""
     home = service.service_data_dir
     if not service.setup():
@@ -52,8 +56,8 @@ def init_pipelines(service: "JenkinsService", project_name: Optional[str] = None
     for project_path in projects:
         _seed_project_job(home, jobs_dir, project_path, local)
 
-    # Create the orchestrator job
-    _create_orchestrator_job(home, local, [p.name for p in projects if p.name])
+    for suffix in _LOCAL_JOBS if local else ("",):
+        _create_orchestrator_job(home, suffix, [p.name for p in projects if p.name])
     if local:
         _create_nightly_check_job(home)
 
@@ -91,22 +95,15 @@ def _projects_to_seed(workspace_root: Path, project_name: Optional[str], local: 
 
 
 def _seed_project_job(home: Path, jobs_dir: Path, project_path: Path, local: bool) -> None:
-    """One project's job: ``<project>.local`` with its ``Jenkinsfile.local`` embedded, or a multibranch job over its
-    remote with the credentials Jenkins holds for it."""
-    project = f"{project_path.name}.local" if local else project_path.name
+    """One project's jobs: with ``local`` the two of :data:`_LOCAL_JOBS`, its ``Jenkinsfile.local`` embedded in both,
+    else a multibranch job over its remote with the credentials Jenkins holds for it."""
+    project = project_path.name
+    if local:
+        for suffix in _LOCAL_JOBS:
+            _seed_local_job(jobs_dir, project_path, suffix)
+        return
     project_job_dir = jobs_dir / project
     project_job_dir.mkdir(exist_ok=True)
-
-    if local:
-        # For local jobs, embed the Jenkinsfile.local content directly to avoid needing commits
-        jenkinsfile_path = project_path / "Jenkinsfile.local"
-        if not jenkinsfile_path.exists():
-            failures.warn(f"  - Warning: {jenkinsfile_path} not found for {project}. Skipping.")
-            return
-        config_xml = job_config.local_job_config(project_path.name, jenkinsfile_path.read_text(), project_path)
-        atomic.write_text((project_job_dir / "config.xml"), config_xml)
-        console.echo(f"  - Seeded local job (embedded script): {project}")
-        return
 
     # Standard Multibranch Pipeline for remote jobs
     remote_url = _get_git_remote(project_path)
@@ -116,6 +113,24 @@ def _seed_project_job(home: Path, jobs_dir: Path, project_path: Path, local: boo
     cred_id = _find_credentials(home, remote_url)
     atomic.write_text((project_job_dir / "config.xml"), job_config.multibranch_config(project, remote_url, cred_id))
     console.echo(f"  - Seeded job: {project} (Remote: {_without_userinfo(remote_url)}, CredID: {cred_id})")
+
+
+def _seed_local_job(jobs_dir: Path, project_path: Path, suffix: str) -> None:
+    """``<project><suffix>``, building in the project's own folder (:data:`job_config.LOCAL`) or in its copy at the
+    last commit (:data:`job_config.COMMITTED`)."""
+    job_name = f"{project_path.name}{suffix}"
+    project_job_dir = jobs_dir / job_name
+    project_job_dir.mkdir(exist_ok=True)
+    # For local jobs, embed the Jenkinsfile.local content directly to avoid needing commits
+    jenkinsfile_path = project_path / "Jenkinsfile.local"
+    if not jenkinsfile_path.exists():
+        failures.warn(f"  - Warning: {jenkinsfile_path} not found for {job_name}. Skipping.")
+        return
+    committed = suffix == job_config.COMMITTED
+    built_in = jenkins_checkout.location(get_workspace_root()) / project_path.name if committed else project_path
+    config_xml = job_config.local_job_config(project_path.name, jenkinsfile_path.read_text(), built_in, suffix)
+    atomic.write_text((project_job_dir / "config.xml"), config_xml)
+    console.echo(f"  - Seeded local job (embedded script): {job_name}")
 
 
 def _without_userinfo(url: str) -> str:
@@ -194,23 +209,24 @@ def _find_credentials(home: Path, remote_url: str) -> str:
     return expected_id or ""
 
 
-def _create_orchestrator_job(home: Path, local: bool, initialized_projects: List[str]) -> None:
-    """Create an orchestrator job that builds all discovered projects in topological order."""
+def _create_orchestrator_job(home: Path, suffix: str, initialized_projects: List[str]) -> None:
+    """Create ``<workspace><suffix>``, which builds every project's job of that suffix in topological order (``""``:
+    the multibranch ones)."""
     workspace_root = get_workspace_root()
     install_order = Workspace(workspace_root).install_order
     base_name = get_workspace_name()
-    pipeline_script = job_config.orchestrator_pipeline(install_order, initialized_projects, local, workspace_root)
+    pipeline_script = job_config.orchestrator_pipeline(install_order, initialized_projects, suffix, workspace_root)
 
-    job_name = f"{base_name}.local" if local else base_name
-    description = (
-        f"Orchestrates the build of all local {base_name} workspace projects based on dependencies."
-        if local
-        else f"Orchestrates the build of all {base_name} workspace projects based on dependencies."
-    )
+    job_name = f"{base_name}{suffix}"
+    built = {
+        job_config.LOCAL: f"all local {base_name} workspace projects",
+        job_config.COMMITTED: f"the last commits of all local {base_name} workspace projects",
+    }.get(suffix, f"all {base_name} workspace projects")
+    description = f"Orchestrates the build of {built} based on dependencies."
     project_job_dir = home / "jobs" / job_name
     project_job_dir.mkdir(parents=True, exist_ok=True)
     atomic.write_text(
-        (project_job_dir / "config.xml"), job_config.orchestrator_config(pipeline_script, description, local)
+        (project_job_dir / "config.xml"), job_config.orchestrator_config(pipeline_script, description, suffix)
     )
     console.echo(f"  - Seeded orchestrator job: {job_name}")
 

@@ -240,7 +240,7 @@ def tests_report(project: str, days: int, as_json: bool) -> None:
 def tests_nightly(as_json: bool, no_notify: bool) -> None:
     """Report the local Jenkins' nightly runs since the previous report; exit 1 when one failed or none ran.
 
-    Reads every 01:00 run of the orchestrator (`<workspace>.local`) started since the previous
+    Reads every 01:00 run of the orchestrator (`<workspace>.committed`) started since the previous
     report, writes `.aisland/data/nightly/<date>.md` (`aisland/data/` from a checkout) — each
     project's result, a failed one's stage, tests and error lines — and shows a desktop
     notification when a night failed, had no run, or is still building. The `<workspace>.nightly-check` Jenkins job runs it each weekday at 09:30.

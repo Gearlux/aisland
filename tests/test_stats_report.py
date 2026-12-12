@@ -69,9 +69,11 @@ def _local(
         handle.write("".join(json.dumps(line) + "\n" for line in lines))
 
 
-def _jenkins(jobs: Path, number: int, when: datetime, cases: Sequence[Tuple[str, str, float, bool]]) -> None:
-    """One Jenkins build of `proj.local` with its JUnit cases (className, testName, duration, failed)."""
-    build = jobs / "proj.local" / "builds" / str(number)
+def _jenkins(
+    jobs: Path, number: int, when: datetime, cases: Sequence[Tuple[str, str, float, bool]], job: str = "proj.local"
+) -> None:
+    """One Jenkins build of `job` with its JUnit cases (className, testName, duration, failed)."""
+    build = jobs / job / "builds" / str(number)
     build.mkdir(parents=True)
     (build / "build.xml").write_text(f"<build><timestamp>{int(when.timestamp() * 1000)}</timestamp></build>")
     body = "".join(
@@ -249,8 +251,9 @@ def test_a_jenkins_build_counts_beside_the_local_runs_of_the_same_test(stores: T
     assert (stat.test, stat.runs, stat.failures, stat.seconds) == (nodeid, 2, 1, 3.0)
 
 
-def test_a_test_only_jenkins_saw_is_named_by_its_junit_address(stores: Tuple[Path, Path]) -> None:
-    _jenkins(stores[1], 1, _NOW - timedelta(days=2), [("tests.test_b", "test_z", 1.0, True)])
+@pytest.mark.parametrize("job", ["proj.local", "proj.committed"])
+def test_a_test_only_jenkins_saw_is_named_by_its_junit_address(stores: Tuple[Path, Path], job: str) -> None:
+    _jenkins(stores[1], 1, _NOW - timedelta(days=2), [("tests.test_b", "test_z", 1.0, True)], job)
     (stat,) = _report(stores).failed
     assert stat.test == "tests.test_b::test_z" and stat.slow is None
 

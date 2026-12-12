@@ -67,10 +67,11 @@ This command performs the following steps:
    the dashboard view and the workspace's global properties are written, and Jenkins is started again in the
    background. A Jenkins that was running is restarted the same way: builds running at that moment stop.
 
-`aisland jenkins init --local` seeds `<project>.local` jobs instead, each with its `Jenkinsfile.local` embedded: the
-pipeline runs on this machine's checkout and workspace `.venv`, with nothing fetched from Git. It also seeds the
-nightly orchestrator and the job that reports its nightly runs (`aisland tests nightly`). Before the restart it asks
-one question:
+`aisland jenkins init --local` seeds two jobs per project instead, `<project>.local` and `<project>.committed`, each
+with its `Jenkinsfile.local` embedded: they build [your folders as they are, or this machine's last
+commits](#your-folders-or-the-last-commits), with nothing fetched from a server. It also seeds an orchestrator over
+each set, `<workspace>.local` and `<workspace>.committed`, and the job that reports the nightly runs (`aisland tests
+nightly`). Before the restart it asks one question:
 
 ```text
 Allow anonymous read access? (the nightly report, the SwiftBar menu and the scaffold's linter read Jenkins without logging in; the login and CSRF protection stay) [y/N]:
@@ -84,6 +85,45 @@ listens on this machine only, but a page open in your browser can still send it 
 aisland jenkins init models
 ```
 
+### Your folders, or the last commits
+
+Each project has two local jobs, and the workspace has an orchestrator over each set:
+
+| | `<project>.local`, `<workspace>.local` | `<project>.committed`, `<workspace>.committed` |
+| :--- | :--- | :--- |
+| What it tests | your folders as they are now, with what you have not committed | each project's last commit on this machine; it needs no push |
+| Where it runs | in the workspace | in `<workspace>-committed`, beside it |
+| Use it to | check a change before you commit it | know that what is committed works, whatever is being edited |
+| Can change while it runs | yes, with your edits | no |
+| When it runs | when you start it | every night at 01:00, and when you start it |
+
+Both run the same `Jenkinsfile.local`: the job's name says which folder it builds in.
+
+The first stage of a `.committed` build, *Take the commits*, brings `<workspace>-committed` to the last commits. You can
+run the same command yourself:
+
+```bash
+aisland jenkins checkout
+```
+
+```text
+==> The last commits of acme, in /Users/you/acme-committed:
+  - lib     4f1c2ab
+  - models  9d03e71  2 uncommitted files left out
+```
+
+While a `.committed` build runs, the folder stays as it is: a run of every project tests one state from its start to its
+end. A `.committed` build you start by hand meanwhile tests those same commits, and says so:
+
+```text
+==> The commits stay as they are: acme.committed #26 is building them.
+  - models  9d03e71
+```
+
+The folder has a small `.venv` of its own that holds the projects; every other package is read from the workspace's
+`.venv`. So a package you just added to a `pyproject.toml` still needs `aisland setup`. You can delete the folder at any
+time: the next build makes it again, with the caches of its builds (a Rust `target/`) gone.
+
 ---
 
 ## Command reference
@@ -96,7 +136,8 @@ aisland jenkins init models
 | `aisland jenkins restart` | Stops and starts Jenkins (`--port`, `--background`). |
 | `aisland jenkins info` | Shows its URL, `JENKINS_HOME` and the file holding the initial admin password. |
 | `aisland jenkins init [PROJECT]` | Creates Multibranch Pipeline jobs for projects in the workspace, then restarts Jenkins. |
-| `aisland jenkins init --local [PROJECT]` | Creates `<project>.local` jobs that run `Jenkinsfile.local` on this machine's checkout. |
+| `aisland jenkins init --local [PROJECT]` | Creates two jobs per project that run its `Jenkinsfile.local`: `<project>.local` on your folder, `<project>.committed` on its last commit ([which is which](#your-folders-or-the-last-commits)). |
+| `aisland jenkins checkout` | Brings the folder the `.committed` builds run in to every project's last commit ([which is which](#your-folders-or-the-last-commits)). |
 | `aisland jenkins scaffold [PROJECT]` | Writes a project's `Jenkinsfile`, `Jenkinsfile.local` and GitHub Actions `ci.yml` ([ci](ci.md)). |
 | `aisland jenkins templates` | Shows the template set `scaffold` writes from, and copies aisland's to start your own ([ci](ci.md)). |
 | `aisland jenkins remove [PROJECT]` | Removes a specific project pipeline or all pipelines from Jenkins (asks first; `-y` does not). PROJECT is the job's folder name; a name with a `/` or `..` is refused. |

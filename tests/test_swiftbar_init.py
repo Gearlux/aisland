@@ -18,7 +18,7 @@ _REAL_RUN = subprocess.run
 @pytest.fixture
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """``acme`` with ``lib`` and ``app`` (which needs ``lib``), each with a GitHub origin; Jenkins has ``lib`` and
-    ``app.local``."""
+    ``app``'s two local jobs."""
     root = tmp_path / "acme"
     for name, deps in (("app", ["lib"]), ("lib", [])):
         folder = root / name
@@ -31,7 +31,8 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     _REAL_RUN(["git", "init", "-q", str(root)], check=True)
     data = tmp_path / "data"
     (data / "jenkins" / "jobs" / "lib").mkdir(parents=True)
-    (data / "jenkins" / "jobs" / "app.local").mkdir(parents=True)
+    for job in ("app.local", "app.committed"):
+        (data / "jenkins" / "jobs" / job).mkdir(parents=True)
     monkeypatch.setattr(locations, "workspace_root", lambda: root)
     monkeypatch.setattr(paths, "data_dir", lambda: tmp_path / "state")
     monkeypatch.setattr(paths, "data_dir", lambda: data)
@@ -67,14 +68,14 @@ def test_the_scripts_watch_each_projects_jobs_and_repository_dependencies_first(
 
     jenkins = (bar.plugins_dir / "jenkins_status.5m.sh").read_text()
     github = (bar.plugins_dir / "gh_status.10m.sh").read_text()
-    assert "PROJECTS=(lib app.local)" in jenkins
+    assert "PROJECTS=(lib app.local app.committed)" in jenkins
     assert "REPOS='acme/lib\nacme/app'" in github
     for script in (jenkins, github):
         assert script.startswith("#!/bin/bash\n# ===")
         assert "<[" not in script
         assert _REAL_RUN(["bash", "-n"], input=script, text=True).returncode == 0
     out = capsys.readouterr().out
-    assert "Monitored Jenkins jobs: lib, app.local" in out
+    assert "Monitored Jenkins jobs: lib, app.local, app.committed" in out
     assert "Monitored GitHub repos: acme/lib, acme/app" in out
     assert f"Please manually point SwiftBar to: {bar.plugins_dir}" in out
     assert commands == []

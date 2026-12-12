@@ -252,19 +252,21 @@ newest release named. A machine with no Java that can ask (none at all, or only 
 never changes the `java` on your `PATH`. On Linux, install the JDK the message names and set
 `JAVA_HOME` to it. `aisland doctor` reports the same problem as the `jenkins-java` check.
 
-**The nightly run.** The local orchestrator job (`<workspace>.local`, seeded by
+**The nightly run.** The orchestrator of the last commits (`<workspace>.committed`, seeded by
 `aisland jenkins init --local`) builds every project at **01:00 every night** — each project's
 fast run and slow run — so the slow tests run and their results land in Jenkins' record, which
 `aisland tests report <project>` reads. It needs Jenkins running and the machine awake at that
-minute: Jenkins does not make up a night it missed.
+minute: Jenkins does not make up a night it missed. It tests the projects' last commits on this machine, as they
+were when it started, so a file you are editing never fails the night. `<workspace>.local` builds your folders as they
+are and runs only when you start it ([jenkins](jenkins.md#your-folders-or-the-last-commits)).
 
-**A manual run is the fast one.** **Build Now** on the orchestrator (or on one project's
-`<project>.local` job) runs the fast tests only — the quality gates, the fast run, the examples
+**A manual run is the fast one.** **Build Now** on an orchestrator (or on one project's
+`<project>.local` or `<project>.committed` job) runs the fast tests only — the quality gates, the fast run, the examples
 and notebooks. To run the slow tests too, use **Build with Parameters** and tick **SLOW_TESTS**:
 
 | how the orchestrator is started | each project with slow tests runs |
 |---|---|
-| its 01:00 timer | the fast run and the slow run |
+| the 01:00 timer of `<workspace>.committed` | the fast run and the slow run |
 | Build Now | the fast run only |
 | Build with Parameters, SLOW_TESTS ticked | the fast run and the slow run |
 
@@ -272,8 +274,8 @@ and notebooks. To run the slow tests too, use **Build with Parameters** and tick
 (seeded by `aisland jenkins init --local`) runs `aisland tests nightly`. It reads every 01:00 run
 since the previous report, writes `.aisland/data/nightly/<date>.md` — each project's result, and
 for a failed one its stage, its failing tests with their first error line, a quality gate's
-offending lines, the line a stage past its time limit wrote — and, when a night failed, had no run, is still building or Jenkins did not
-answer, shows a desktop notification and ends red. A manual run of the orchestrator is never
+offending lines, the line a stage past its time limit wrote — and, when a night failed, built no project, had no run,
+is still building or Jenkins did not answer, shows a desktop notification and ends red. A manual run of the orchestrator is never
 reported as a night.
 
 ```bash
@@ -284,18 +286,19 @@ aisland tests nightly --json --no-notify  # the same report as data, no banner
 ```text
 # Nightly runs
 
-Jenkins http://localhost:9080/ · acme.local timer runs since 2026-01-12T09:00+01:00
+Jenkins http://localhost:9080/ · acme.committed timer runs since 2026-01-12T09:00+01:00
 
-**No 01:00 run** of acme.local started in that window.
+**No 01:00 run** of acme.committed started in that window.
 ```
 
 **A long stage has a time limit.** Each stage of `Jenkinsfile.local` that runs the project's own
-code is held to a limit. Past it the stage fails, the build fails, and the orchestrator moves on to
+code, and the one that takes the commits, is held to a limit. Past it the stage fails, the build fails, and the orchestrator moves on to
 the next project, so one hung test cannot hold the nightly run. Initialize and the quality gates run tools, not the project's code, and have
 none. Waiting for an executor is not counted: the node is held before the first stage.
 
 | stage | limit |
 |---|---|
+| Take the commits | 15 min |
 | Unit Tests | 15 min |
 | Slow Tests | 60 min |
 | Verify Examples | 15 min |

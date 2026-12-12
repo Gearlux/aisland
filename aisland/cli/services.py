@@ -3,19 +3,22 @@
 """
 
 import json
+import os
 from pathlib import Path
 from typing import Optional, Tuple
 
 import click
 
 from aisland.ci import ci_scaffold, ci_templates
+from aisland.ci.jenkins_job_config import COMMITTED
 from aisland.cli._base import Group, service_entries
-from aisland.services import jenkins_jobs
+from aisland.services import jenkins_checkout, jenkins_jobs
 from aisland.services import registry as service_registry
 from aisland.services import supervisor as supervisor_mod
 from aisland.services.docker import docker_service
 from aisland.services.jenkins import JenkinsService
 from aisland.services.swiftbar import SwiftBarService
+from aisland.workspace.projects import get_workspace_name, get_workspace_root
 
 # --- Docker Commands ---
 
@@ -142,11 +145,36 @@ def jenkins_reset(project: Optional[str]) -> None:
 @click.option(
     "--local",
     is_flag=True,
-    help="Initialize pipeline using local filesystem path and Jenkinsfile.local.",
+    help="Two jobs per Jenkinsfile.local instead: <project>.local builds your folder as it is, <project>.committed "
+    "its last commit.",
 )
 def jenkins_init(project: Optional[str], local: bool) -> None:
     """Initialize Jenkins with Multi-branch pipelines for a project or all projects."""
     jenkins_jobs.init_pipelines(JenkinsService(), project, local)
+
+
+@jenkins.command(name="checkout")
+def jenkins_checkout_command() -> None:
+    """Bring the folder the local Jenkins builds the last commits in to every project's newest one.
+
+    The folder is <workspace>-committed, beside the workspace; a commit needs no push, and uncommitted files are left
+    out. The `.committed` jobs run this as their first stage. While a build that uses the folder still runs, its
+    commits stay.
+    """
+    root = get_workspace_root()
+    taken = jenkins_checkout.checkout(root)
+    commits = taken.commits
+    if taken.kept_for is None:
+        click.echo(f"==> The last commits of {get_workspace_name()}, in {taken.folder}:")
+    else:
+        click.echo(f"==> The commits stay as they are: {taken.kept_for} is building them.")
+        own = os.environ.get("JOB_NAME", "").removesuffix(COMMITTED)
+        commits = {own: commits[own]} if own in commits else commits  # a project's build: its own line is enough
+    width = max((len(path) for path in commits), default=0)
+    for path, commit in commits.items():
+        count = taken.left_out.get(path, 0)
+        left_out = f"  {count} uncommitted file{'' if count == 1 else 's'} left out" if count else ""
+        click.echo(f"  - {path.ljust(width)}  {commit[:7]}{left_out}")
 
 
 @jenkins.command(name="scaffold")

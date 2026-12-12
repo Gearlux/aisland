@@ -17,8 +17,8 @@ from aisland.workspace.projects import get_workspace_name, get_workspace_root
 
 logger = logging.getLogger(__name__)
 
-#: The jobs the dashboard shows: the branches the ecosystem is built from, and every job of the local pipeline.
-_DASHBOARD_JOBS = "^(main|dev/main|.*\\.local)$"
+#: The jobs the dashboard shows: the branches the ecosystem is built from, and every job of the local pipelines.
+_DASHBOARD_JOBS = "^(main|dev/main|.*\\.(local|committed))$"
 _BUILD_MONITOR_VIEW = "com.smartcodeltd.jenkinsci.plugins.buildmonitor.BuildMonitorView"
 
 
@@ -91,7 +91,9 @@ def _dashboard_view(views: ET.Element, name: str) -> ET.Element:
                 if element is not None:
                     element.text = name
             return view
-    console.echo(f"  - Creating '{name}' view (branches: main, dev/main, *.local) with Build Monitor View plugin...")
+    console.echo(
+        f"  - Creating '{name}' view (branches: main, dev/main, *.local, *.committed) with Build Monitor View plugin..."
+    )
     view = ET.SubElement(views, _BUILD_MONITOR_VIEW)
     view.set("plugin", "build-monitor-plugin")
     _view_basics(view, name)

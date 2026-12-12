@@ -1,10 +1,11 @@
 
+<% include '_local_folder.groovy.jinja' %>
 <% include '_limited.groovy.jinja' %>
 <% if stack == 'rust' %><% include '_local_rust_only_jenkinsfile.groovy.jinja' %><% else %>pipeline {
     agent {
         node {
             label 'built-in'
-            customWorkspace "${env.WORKSPACE_ROOT}/<[ project ]>"
+            customWorkspace "${buildFolder}/<[ project ]>"
         }
     }
 
@@ -17,20 +18,25 @@
     }
 
     environment {
-        VENV_PATH = "${env.WORKSPACE_ROOT}/.venv"
-        VENV_BIN = "${VENV_PATH}/bin"
+        WORKSPACE_ROOT = "${buildFolder}"
+        PROJECT_ROOT = "${buildFolder}"
+        VENV_PATH = "${buildFolder}/.venv"
+        VENV_BIN = "${buildFolder}/.venv/bin"
+        VIRTUAL_ENV = "${buildFolder}/.venv"
+        PATH = "${buildFolder}/.venv/bin:${env.PATH}"
         FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 = 'true'
 <% for name, value in python_env.items() %>        <[ name ]> = '<[ value ]>'
 <% endfor %>    }
 
     stages {
+<% include '_local_commits_stage.groovy.jinja' %>
         stage('Initialize') {
             steps {
                 echo 'Validating Environment...'
                 sh "'${VENV_BIN}'/python3 --version"
-                // This pipeline installs nothing: it tests the checkout against the workspace venv
-                // exactly as `aisland setup` left it. A missing dependency means `aisland setup`
-                // has not run since it was added — run it, never an install step here.
+                // This pipeline installs no package: it tests against those of the workspace venv, exactly as
+                // `aisland setup` left it. A missing dependency means `aisland setup` has not run since it was
+                // added — run it, never an install step here.
                 <% include '_venv_check.groovy.jinja' %><% if rust_folders %><% include '_rust_init.groovy.jinja' %><% endif %>
             }
         }
@@ -169,7 +175,7 @@ with open('isort-checkstyle.xml', 'w') as f:
                             // Run from workspace root so root mypy.ini is picked up and cross-project imports resolve.
                             // tee streams errors to the Jenkins console; pipefail ensures mypy's exit code (not tee's) propagates
                             // so the stage fails visibly when types break.
-                            def exitCode = sh(script: "bash -c 'set -o pipefail; cd \"${env.WORKSPACE_ROOT}\" && \"${VENV_BIN}\"/mypy <[ project ]> 2>&1 | tee \"${env.WORKSPACE_ROOT}/<[ project ]>/mypy.txt\"'", returnStatus: true)
+                            def exitCode = sh(script: "bash -c 'set -o pipefail; cd \"${buildFolder}\" && \"${VENV_BIN}\"/mypy <[ project ]> 2>&1 | tee \"${buildFolder}/<[ project ]>/mypy.txt\"'", returnStatus: true)
                             if (exitCode != 0) {
                                 if (params.REPORT_ALL_WARNINGS) {
                                     unstable("Mypy found type errors. See console output above and Mypy report.")

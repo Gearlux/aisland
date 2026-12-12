@@ -1,0 +1,7 @@
+// One file, two jobs. `<project>.local` builds in the folders people work in, what is not committed included.
+// `<project>.committed` builds this machine's last commits, pushed or not, in the folder beside the workspace that
+// `aisland jenkins checkout` keeps. Read here, before `environment` below gives every step the folder as its workspace.
+workspaceFolder = env.WORKSPACE_ROOT
+lastCommits = env.JOB_NAME.endsWith('.committed')
+buildFolder = lastCommits ? workspaceFolder + '-committed' : workspaceFolder
+installedBy = lastCommits ? 'aisland jenkins checkout' : 'aisland setup'

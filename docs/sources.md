@@ -79,7 +79,7 @@ must never reach one:
   editable/git/PyPI install into the shared `.venv` (the editable one with the same `[dev,…]` extras
   `aisland setup` installs), and — through the checkout — the folder list of the generated
   `*.code-workspace` file.
-- **no setting at all** → `Jenkinsfile.local`, which installs nothing and tests the venv as setup left it.
+- **no setting at all** → `Jenkinsfile.local`, which installs no package and tests with those of the venv as setup left them.
 
 ## The source settings in `workspace.toml`
 

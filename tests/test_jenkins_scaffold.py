@@ -23,7 +23,9 @@ import yaml
 
 from aisland import locations
 from aisland.ci import ci_scaffold
+from aisland.ci import jenkins_job_config as job_config
 from aisland.ci.ci_scaffold import STAGE_LIMITS, TIMED_OUT_MESSAGE
+from aisland.services import jenkins_checkout
 from aisland.venv import PYTHON_ENV
 from tests.records import NO_JENKINS
 
@@ -337,12 +339,13 @@ def _venv_check_script(jenkinsfile_local: str, python: str, workspace_root: Path
     """The emitted venv-check ``sh`` block, unwrapped from Groovy with Jenkins' substitutions applied."""
     start = jenkinsfile_local.index('sh """', jenkinsfile_local.index("stage('Initialize')")) + len('sh """')
     script = jenkinsfile_local[start : jenkinsfile_local.index('"""', start)]
-    return script.replace("'${VENV_BIN}'/python3", python).replace("${env.WORKSPACE_ROOT}", str(workspace_root))
+    script = script.replace("'${VENV_BIN}'/python3", python).replace("${buildFolder}", str(workspace_root))
+    return script.replace("${installedBy}", "aisland setup")
 
 
 class TestTheLocalPipelineInstallsNothing:
-    """`Jenkinsfile.local` tests a checkout against the workspace venv exactly as `aisland setup`
-    left it. Installing is setup's job: on 2026-09-13 the local Initialize stage spent up to
+    """`Jenkinsfile.local` tests the last commits against the packages of the workspace venv exactly as `aisland
+    setup` left them. Installing is setup's job: on 2026-09-13 the local Initialize stage spent up to
     1430 s re-resolving ~80 packages (`uv pip install -e .[dev]`, then `.[notebook]`) to install
     nothing but the project itself, and every build queued on the shared `.venv` lock. The runner
     files (`Jenkinsfile`, `ci.yml`) have no workspace venv and keep installing."""
@@ -413,7 +416,11 @@ class TestTheLocalPipelineInstallsNothing:
         local = self._local(monkeypatch, root)
         start = local.index('sh """', local.index("stage('Initialize')")) + len('sh """')
         script = local[start : local.index('"""', start)]
-        script = script.replace("${VENV_BIN}", str(venv_bin)).replace("${env.WORKSPACE_ROOT}", str(root))
+        script = (
+            script.replace("${VENV_BIN}", str(venv_bin))
+            .replace("${buildFolder}", str(root))
+            .replace("${installedBy}", "aisland setup")
+        )
         env = self._install_record(root / "site", root / "app")
         run = subprocess.run(["bash", "-c", script], capture_output=True, text=True, cwd=root / "app", env=env)
         assert run.returncode == 0, run.stderr
@@ -452,6 +459,52 @@ class TestTheLocalPipelineInstallsNothing:
         env = self._install_record(tmp_path / "site", tmp_path / "app")
         run = self._run_check(monkeypatch, tmp_path, env)
         assert run.returncode == 0, run.stderr
+
+
+class TestOneLocalPipelineHasTwoJobs:
+    """`<project>.local` builds in the folder people work in, to check a change before it is committed;
+    `<project>.committed` builds the last commit, in the folder `aisland jenkins checkout` keeps beside the workspace, so
+    what somebody is editing never fails it. One file, so the two never drift apart: the job's name says which."""
+
+    @pytest.fixture(params=["python", "rust"])
+    def local(self, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> str:
+        folder = tmp_path / "app"
+        folder.mkdir()
+        if request.param == "python":
+            (folder / "pyproject.toml").write_text('[project]\nname = "app"\nversion = "0.0.0"\n')
+            (folder / "app").mkdir()
+        else:
+            (folder / "Cargo.toml").write_text('[package]\nname = "app"\nversion = "0.1.0"\n')
+        monkeypatch.setattr(locations, "workspace_root", lambda: tmp_path)
+        monkeypatch.setattr("aisland.ci.ci_scaffold.is_private_repo", lambda repository: False)
+        ci_scaffold.scaffold("app", force=True, jenkins_url=NO_JENKINS)
+        for name in ("Jenkinsfile", ".github/workflows/ci.yml"):
+            assert "buildFolder" not in (folder / name).read_text(encoding="utf-8")  # a runner has no workspace
+        return (folder / "Jenkinsfile.local").read_text(encoding="utf-8")
+
+    def test_the_jobs_name_says_which_folder_it_builds_in(self, local: str) -> None:
+        assert f"lastCommits = env.JOB_NAME.endsWith('{job_config.COMMITTED}')\n" in local
+        kept = f"workspaceFolder + '{jenkins_checkout.SUFFIX}'"
+        assert f"buildFolder = lastCommits ? {kept} : workspaceFolder\n" in local
+        assert local.count("customWorkspace") == 1 and 'customWorkspace "${buildFolder}/app"' in local
+        assert local.count("env.WORKSPACE_ROOT") == 1  # read once, before the pipeline says where it builds
+
+    def test_only_the_job_of_the_commits_takes_them_before_anything_else(self, local: str) -> None:
+        stage = local[local.index("stage('Take the commits')") : local.index("stage('Initialize')")]
+        assert "when { expression { lastCommits } }" in stage
+        command = "'${workspaceFolder}/.venv/bin/aisland' jenkins checkout"
+        assert local.index("stage('Take the commits')") < local.index(command) < local.index("stage('Initialize')")
+        assert "AISLAND_WORKSPACE='${workspaceFolder}' '" in local  # an aisland from a wheel asks where it runs
+
+    def test_what_a_test_starts_finds_the_folder_it_is_built_in(self, local: str) -> None:
+        """A test reads the workspace off these, and starts its project's programs from the PATH: a Jenkins started
+        in a terminal hands every build the workspace's own."""
+        declared = local[local.index("    environment {") : local.index("    stages {")]
+        for name in ("WORKSPACE_ROOT", "PROJECT_ROOT"):
+            assert f'{name} = "${{buildFolder}}"' in declared
+        if "VENV_BIN" in local:
+            assert 'VIRTUAL_ENV = "${buildFolder}/.venv"' in declared
+            assert 'PATH = "${buildFolder}/.venv/bin:${env.PATH}"' in declared
 
 
 class TestTheInternalDepClosureFollowsWhatCIInstalls:
@@ -687,8 +740,8 @@ def test_every_coverage_run_measures_branches(monkeypatch: pytest.MonkeyPatch, t
 
 
 class TestALongStageHasATimeLimit:
-    """A stage that runs the project's code gets a time limit in `Jenkinsfile.local` (user choice 2026-10-15): past
-    it the stage FAILS naming itself and the limit, so one hung test never holds the nightly orchestrator again
+    """A stage that runs the project's code gets a time limit in `Jenkinsfile.local` (user choice 2026-10-15), and so
+    does the one that takes the commits: past it the stage FAILS naming itself and the limit, so one hung test never holds the nightly orchestrator again
     (annotaide.local #37's Unit Tests waited 109 min on a test ignoring SIGINT, another project's Slow
     Tests ran 519 min, and acme.local #36 waited on both). The limits live in ONE table, `STAGE_LIMITS`, and every
     project gets the same; Initialize and the quality gates run tools, not the project's code, and get none; the
@@ -702,6 +755,7 @@ class TestALongStageHasATimeLimit:
     ) -> None:
         local = _scaffolded(monkeypatch, tmp_path, _make_pyproject_with_all_optional_stages)["Jenkinsfile.local"]
         assert set(STAGE_LIMITS) == {
+            "Take the commits",
             "Unit Tests",
             "Slow Tests",
             "Verify Examples",
@@ -716,7 +770,7 @@ class TestALongStageHasATimeLimit:
             assert local.count(wrapper) == 1, stage
             opened = local.index(f"stage('{stage}')")
             assert opened < local.index("steps {", opened) < local.index(wrapper, opened), stage
-        assert local.count("limited(") == len(STAGE_LIMITS) + 1, "the seven calls and the definition, nothing else"
+        assert local.count("limited(") == len(STAGE_LIMITS) + 1, "a call per stage and the definition, nothing else"
         assert "limited('Initialize'" not in local and "limited('Quality Gates'" not in local
 
     def test_the_helper_fails_the_stage_naming_it_and_its_limit_and_keeps_an_early_abort(
@@ -749,7 +803,7 @@ class TestALongStageHasATimeLimit:
     ) -> None:
         local = _scaffolded(monkeypatch, tmp_path, _make_pyproject)["Jenkinsfile.local"]
         assert "limited('Slow Tests'" not in local and "limited('Node Tests'" not in local
-        assert local.count("limited(") == 4, "three calls and the definition"
+        assert local.count("limited(") == 5, "four calls and the definition"
 
     def test_the_push_jenkinsfile_carries_no_limit(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """The CON pin: the push Jenkinsfile's limits stay a follow-up (aisland/TASKS.md)."""

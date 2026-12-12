@@ -16,7 +16,8 @@ The killed build also showed that pytest killed before it writes `--junitxml` le
 
 - **Each stage of `Jenkinsfile.local` that runs the project's own code has a time limit** from one table,
   `ci_scaffold.STAGE_LIMITS` (Unit Tests 15, Slow Tests 60, Verify Examples 15, Verify Notebooks 15 min — about twice
-  the longest healthy run; Node Tests 10, Rust Tests 15, Rust Examples 15). Initialize and the quality gates run
+  the longest healthy run; Node Tests 10, Rust Tests 15, Rust Examples 15), and so has the one that takes the commits
+  (15; record 0099). Initialize and the quality gates run
   tools, not the project's code, and get none. The wait for an executor is not counted.
 - **Past its limit the stage FAILS**, naming itself and the limit (`TIMED_OUT_MESSAGE`). Measured on probe jobs with
   a 1 min limit around a shell ignoring SIGINT: a per-stage `timeout` turned into `error(...)` ends the stage FAILED,

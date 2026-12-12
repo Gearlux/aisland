@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple, Union
 
 from aisland import locations, paths, pytest_stats
+from aisland.ci.jenkins_job_config import COMMITTED, LOCAL
 from aisland.errors import AislandError
 from aisland.workspace.model import Workspace
 
@@ -38,7 +39,7 @@ _COMPLETE_EXITS = (0, 1)
 
 
 def jenkins_jobs_folder() -> Path:
-    """The local Jenkins' job folders (`<project>.local`, `<project>`), each build's JUnit record in it."""
+    """The local Jenkins' job folders (`<project>.local`, `<project>.committed`, `<project>`), each build's JUnit record in it."""
     return paths.data_dir() / "jenkins" / "jobs"
 
 
@@ -399,9 +400,10 @@ def _lines(folder: Path, first_day: date) -> Iterator[Dict[str, Any]]:  # Any: s
 
 
 def _jenkins_records(project: str, jobs: Path, cutoff: datetime) -> Tuple[int, List[_Record]]:
-    """Each build of `<project>.local` / `<project>` since the cutoff, from Jenkins' own JUnit record."""
+    """Each build of `<project>.local` / `<project>.committed` / `<project>` since the cutoff, from Jenkins' own JUnit
+    record."""
     builds, records = 0, []
-    for job in (f"{project}.local", project):
+    for job in (f"{project}{LOCAL}", f"{project}{COMMITTED}", project):
         folder = jobs / job / "builds"
         if not folder.is_dir():
             continue

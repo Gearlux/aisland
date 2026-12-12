@@ -1,4 +1,4 @@
-sh """'${VENV_BIN}'/python3 -P - '<[ distribution ]>' "${env.WORKSPACE_ROOT}/<[ project ]>" <<'PY'
+sh """'${VENV_BIN}'/python3 -P - '<[ distribution ]>' "${buildFolder}/<[ project ]>" <<'PY'
 import importlib.metadata, json, pathlib, sys
 dist, checkout = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 try:
@@ -7,6 +7,6 @@ try:
 except importlib.metadata.PackageNotFoundError:
     found = "not installed"
 if found != checkout.as_uri():
-    sys.exit(f"{dist} is not installed from {checkout} (found: {found}) - run `aisland setup`")
+    sys.exit(f"{dist} is not installed from {checkout} (found: {found}) - run `${installedBy}`")
 print(f"{dist} -> {checkout}")
 PY"""

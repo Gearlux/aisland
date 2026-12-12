@@ -23,11 +23,11 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 | The workspace and its file | `workspace/` (`model`, `file`, `check`, `local`, `root_project`, `projects`, `gitmodules`, `clones`, `discovery`, `github`, `rust`), `locations.py`, `paths.py`, `pyproject.py`, `toml_places.py` |
 | What a project or machine chooses | `workspace/` (`activation`, `selection`, `sources` + `source_apply`, `mirrors` + `prune_record`, `tracking`, `recording`), `machine_config.py` |
 | Setting a machine up | `setup/` (`manager` the driver; steps `provision`, `installers`, `renamed`, `bashrc`, `uv_config`, `editor_files`, `mcp_config`, `env_example`, `completion`, `playwright_browser`, `git_settings`, `harness`, `claude_hooks`; `init`, `configure`, `source_commands`, `worktrees`), `git/*.sh`, `harness/`, `setup.sh` and `project.bashrc` (project root), `userspace_tools.py`, `venv.py`, `editor.py` |
-| Services | `services/` (`base`, `registry`, `plugin`, `declared`, `supervisor`, `jenkins`, `jenkins_jobs`, `jenkins_settings`, `jenkins_java`, `docker`, `swiftbar`, `nightly`), `envfile.py`, `plugins.py` (the typed contract a project may name) |
+| Services | `services/` (`base`, `registry`, `plugin`, `declared`, `supervisor`, `jenkins`, `jenkins_checkout`, `jenkins_jobs`, `jenkins_settings`, `jenkins_java`, `docker`, `swiftbar`, `nightly`), `envfile.py`, `plugins.py` (the typed contract a project may name) |
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates`, `jenkins_job_config`, `quality`, `stats_report`), `templates/`, `pytest_stats.py` |
 | Wheels | `wheels/` (`build` the run; `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` + `filter_repo`, `install`, `unzip`) |
 | A remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
-| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `parity.py` (a Rust port against its Python), `clean.py`, `convert.py`, `snapshots.py` (the code frozen in a copy of the venv), `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
+| Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `parity.py` (a Rust port against its Python), `clean.py`, `convert.py`, `committed.py` (the workspace at its last commits), `snapshots.py` (the code frozen in a copy of the venv), `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
 | Shared plumbing | `gitcmd.py`, `downloads.py`, `pypi.py`, `errors.py`, `failures.py`, `console.py`, `atomic.py` |
 
 Docs pages (`docs/<topic>.md`): `workspace`, `sources`, `selections`, `git`, `worktrees`, `snapshots`, `harness`, `services`,
@@ -50,7 +50,8 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 - **MCP, completion, tunnel:** 0003 [mcp-server] · 0065 [mcp-services] · 0031 (server environment) ·
   0005, 0006, 0007 [completion] · 0032 [tunnel-terminal] · 0088 [tunnel-process] · 0098 [utf8-mode]
 - **Services:** 0090 [supervisor] · 0052 [on-demand-tools] · 0053, 0063 [lazy-plugins] · 0009 [containers] ·
-  0064 [linux-docker] · 0018 (Jenkins' Java) · 0056 (Jenkins' port) · 0057 (`.env`) · 0069 [jenkins-job-templates]
+  0064 [linux-docker] · 0018 (Jenkins' Java) · 0056 (Jenkins' port) · 0057 (`.env`) · 0069 [jenkins-job-templates] ·
+  0099 [local-commits]
 - **CI, tests, doctor:** 0068 [ci-templates] · 0010 [closure] · 0012 [local-pipeline] · 0013 [stage-limits] ·
   0060 (off GitHub) · 0072 [node-tests] · 0085 (Rust) · 0093 [ci-harness-detail] · 0015 [test-stats] ·
   0047 [test-stats-switch] · 0061 [test-stats-workspace] · 0059 (parallel run) · 0014 [doctor] · 0092 [doctor-checks] ·
@@ -68,7 +69,7 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
 ### Shape of the code
 
 - **Layers are import-linter contracts** (`[tool.importlinter]` in `pyproject.toml`): `cli | server` > `doctor | clean |
-  convert | snapshots` > `backups | services` > `ci` > `wheels` > `setup` > `workspace | tunnel`; every other top-level module is a
+  convert | snapshots` > `backups | services` > `committed` > `ci` > `wheels` > `setup` > `workspace | tunnel`; every other top-level module is a
   leaf that imports no layer. A new top-level module joins one of the two lists; a piece a lower layer needs moves
   down, a caller moves up; a contract never changes to let an import through (`tests/test_imports.py`).
 - **Imports sit at the top; no function imports aisland**; a cycle is broken by moving the shared piece down
@@ -304,8 +305,14 @@ One module touches each outside thing; a new call goes through it, a module's ow
 - **CI installs what is RELEASED** [closure] [github-owner]: the runner files ask PyPI per internal dependency
   (`pypi.released_on_pypi`), never a source or `ref`; an unreachable PyPI stops the scaffold. A project not on GitHub
   never names GitHub in its CI files (0060; `tests/test_github_owner.py`).
-- **`Jenkinsfile.local` installs nothing** [local-pipeline]; a long stage's limit comes from ONE table,
+- **`Jenkinsfile.local` installs no package** [local-pipeline]; a long stage's limit comes from ONE table,
   `ci_scaffold.STAGE_LIMITS`, never a generated file [stage-limits] (`::TestALongStageHasATimeLimit`).
+- **A project has two local jobs over one `Jenkinsfile.local`** [local-commits]: `<project>.local` builds the live
+  folder, `<project>.committed` the last commit in `<workspace>-committed`; the job's name decides, never a second file,
+  and only `<workspace>.committed` runs nightly. `aisland jenkins checkout` keeps that folder, which changes only while
+  no build uses it; nothing in it is a link a build could write through, `.env` aside
+  (`tests/test_jenkins_checkout.py`, `tests/test_jenkins_scaffold.py::TestOneLocalPipelineHasTwoJobs`,
+  `tests/test_orchestrator_executor.py`).
 - **A manual local build is the fast run; the nightly one adds the slow tests**; `aisland tests nightly` states what
   it found, never a guessed cause, and a manual run is never a night (`tests/test_orchestrator_executor.py`,
   `tests/test_nightly.py`).

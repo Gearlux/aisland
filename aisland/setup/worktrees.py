@@ -77,8 +77,8 @@ def location(root: Path) -> Path:
     return root.parent / f"{root.name}{SUFFIX}"
 
 
-def _projects(root: Path) -> List[str]:
-    """The folders a worktree takes: each project of ``workspace.toml`` this machine has a clone of and installs
+def clones(root: Path) -> List[str]:
+    """The clones of a workspace with a root project, those a worktree takes: each project of ``workspace.toml`` this machine has a clone of and installs
     (:attr:`~aisland.workspace.model.Workspace.left_out` names the others), and the root project."""
     workspace = Workspace(root)
     out = {folder.resolve() for folder in workspace.left_out}
@@ -131,7 +131,7 @@ def create(root: Path, name: str) -> Worktree:
         raise AislandError(
             f"{folder} exists already: pick another name, or remove it with aisland workspace worktree remove {folder}"
         )
-    projects = _projects(root)
+    projects = clones(root)
     branch = BRANCH_PREFIX + name
     taken = [
         path

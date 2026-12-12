@@ -2,7 +2,7 @@ pipeline {
     agent {
         node {
             label 'built-in'
-            customWorkspace "${env.WORKSPACE_ROOT}/<[ project ]>"
+            customWorkspace "${buildFolder}/<[ project ]>"
         }
     }
 
@@ -15,10 +15,13 @@ pipeline {
     }
 
     environment {
+        WORKSPACE_ROOT = "${buildFolder}"
+        PROJECT_ROOT = "${buildFolder}"
         FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 = 'true'
     }
 
     stages {
+<% include '_local_commits_stage.groovy.jinja' %>
         stage('Initialize') {
             steps {<% include '_rust_init.groovy.jinja' %>
             }

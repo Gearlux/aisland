@@ -95,6 +95,8 @@ def test_the_package_holds_the_templates_and_the_git_scripts() -> None:
         "aisland/templates/ci/_gh_token.yml.jinja",
         "aisland/templates/ci/_jenkins_preinstall.groovy.jinja",
         "aisland/templates/ci/_limited.groovy.jinja",
+        "aisland/templates/ci/_local_commits_stage.groovy.jinja",
+        "aisland/templates/ci/_local_folder.groovy.jinja",
         "aisland/templates/ci/_local_node_stage.groovy.jinja",
         "aisland/templates/ci/_local_rust_examples_stage.groovy.jinja",
         "aisland/templates/ci/_local_rust_only_jenkinsfile.groovy.jinja",

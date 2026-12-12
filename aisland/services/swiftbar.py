@@ -12,6 +12,7 @@ from urllib.parse import quote
 import click
 
 from aisland import console, failures, gitcmd, locations, paths, probe
+from aisland.ci.jenkins_job_config import COMMITTED, LOCAL
 from aisland.services.base import BaseService, ServiceState, service_state, styled_state
 from aisland.services.jenkins import JenkinsService
 from aisland.setup import provision
@@ -108,7 +109,8 @@ class SwiftBarService(BaseService):
         jenkins_projects: List[str] = []
         github_repos: List[str] = []
         for folder in [*self._dependency_ordered_projects(workspace_root), workspace_root]:
-            jenkins_projects += [job for job in (folder.name, f"{folder.name}.local") if (jobs_dir / job).exists()]
+            jobs = (folder.name, f"{folder.name}{LOCAL}", f"{folder.name}{COMMITTED}")
+            jenkins_projects += [job for job in jobs if (jobs_dir / job).exists()]
             repository = self._get_github_repo(folder)
             if repository:
                 github_repos.append(repository)

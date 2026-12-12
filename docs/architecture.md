@@ -23,11 +23,11 @@ steps of `aisland setup` in order, and each step is a module of its own.
 | The workspace and its file | `workspace/` (`model`, the workspace as one record; `file`, `check`, `local`, `root_project` (a workspace whose root project holds its files), `projects`, `gitmodules`, `clones`, `discovery`, `github`), `locations`, `paths`, `pyproject`, `toml_places` (a table's line in a TOML file) |
 | What a project or a machine chooses | `workspace/` (the plugins `activation`, `selection`, `sources` — the model — with `source_apply`, `mirrors`; `tracking`, `recording`), `machine_config` (this machine's `git config --local`) |
 | Setting a machine up | `setup/` (`manager`, the driver, and its steps `provision`, `installers`, `renamed`, `bashrc`, `uv_config`, `editor_files`, `mcp_config`, `env_example`, `completion`, `playwright_browser`, `git_settings`, `harness`, `claude_hooks`; `init`, `workspace init`; `configure` and `source_commands`, the configure commands; `worktrees`, a worktree of the whole workspace), `downloads`, `editor`, `venv` (the `.venv` and its uv), `userspace_tools` |
-| Services | `services/` (`base`, `registry`, `plugin`, `declared`, `supervisor`, `jenkins`, `jenkins_jobs`, `jenkins_settings`, `jenkins_java`, `docker`, `swiftbar`, `nightly`), `envfile` (the workspace's `.env`) |
+| Services | `services/` (`base`, `registry`, `plugin`, `declared`, `supervisor`, `jenkins`, `jenkins_checkout` (the last commits it builds), `jenkins_jobs`, `jenkins_settings`, `jenkins_java`, `docker`, `swiftbar`, `nightly`), `envfile` (the workspace's `.env`) |
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates` — the sets under `templates/` —, `jenkins_job_config`, `quality`, `stats_report`), `pytest_stats` (the plugin, standard library only) |
 | Wheels | `wheels/` (`build`, the run, and `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` with `filter_repo`, `install`, `unzip`) |
 | Reaching a remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
-| Diagnosis and housekeeping | `doctor`, `clean`, `convert` (`aisland workspace convert`: submodules into clones around a root project), `snapshots` (`aisland snapshot`, `aisland run`: the code frozen in a copy of the venv), `backups`, `probe`, `git_exclude`, `notebook_utils`, `css_colors` |
+| Diagnosis and housekeeping | `doctor`, `clean`, `convert` (`aisland workspace convert`: submodules into clones around a root project), `snapshots` (`aisland snapshot`, `aisland run`: the code frozen in a copy of the venv), `committed` (a copy of the workspace at its projects' last commits), `backups`, `probe`, `git_exclude`, `notebook_utils`, `css_colors` |
 | Shared plumbing | `gitcmd`, `downloads`, `pypi` (PyPI's JSON document and the release question), `errors`, `failures`, `console`, `atomic`, `server` (the MCP server) |
 
 A subject of several modules is a package. Three modules stay at the top level whatever their subject:
@@ -186,6 +186,7 @@ one shrinks to a line naming the record that replaced it.
 - [0056 — Jenkins' port is written once](decisions/0056-jenkins-port-is-written-once.md)
 - [0064 — On Linux the container engine is the system's](decisions/0064-on-linux-the-container-engine-is-the-systems.md)
 - [0090 — The supervisor owns every service, and what a service downloads is pinned](decisions/0090-the-supervisor-owns-every-service.md)
+- [0099 — The local Jenkins also builds the last commits, in a folder of its own](decisions/0099-the-local-jenkins-also-builds-the-last-commits.md)
 
 **CI, tests and the doctor**
 

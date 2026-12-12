@@ -96,8 +96,8 @@ def pytest_configure(config: "pytest.Config") -> None:
 def _start_recording(config: "pytest.Config") -> None:
     if hasattr(config, "workerinput"):  # an xdist worker: its controller records the run
         return
-    # A Jenkins build: the local Jenkins builds IN the project folder (`customWorkspace`) with the workspace `.venv`,
-    # and keeps its own JUnit record, which `build_report` reads; recording the run here would count it twice.
+    # A Jenkins build: the local Jenkins builds in a workspace folder of its own (`aisland jenkins checkout`) with the
+    # workspace's packages, and keeps its own JUnit record, which `build_report` reads; recording the run here would count it twice.
     if os.environ.get("JENKINS_URL"):
         return
     if not locations.is_workspace(workspace_root()) or not _is_workspace_project(Path(config.rootpath)):

@@ -67,8 +67,10 @@ GH_ACTIONS: Dict[str, str] = {
 #: for an executor does not count: the node is held before the first stage. Raise a limit HERE when a project's healthy
 #: run approaches it (the morning report names a timed-out stage), then re-scaffold every project. The push pipelines
 #: carry none: a runner's limits are measured on the runner (aisland/TASKS.md). Node Tests (2026-10-31, no nightly run
-#: yet): `npm ci` and the tests of the workspace's three Node folders took under a minute each on this machine.
+#: yet): `npm ci` and the tests of the workspace's three Node folders took under a minute each on this machine. Take the
+#: commits: a first checkout of a workspace of 35 projects took one minute, the next ones twelve seconds.
 STAGE_LIMITS: Dict[str, int] = {
+    "Take the commits": 15,
     "Unit Tests": 15,
     "Slow Tests": 60,
     "Verify Examples": 15,

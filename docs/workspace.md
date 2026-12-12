@@ -377,7 +377,7 @@ then shows `(acme)`), or keep the venv elsewhere and link it in — `.gitignore`
 python3 -m venv ~/venvs/acme && ln -s ~/venvs/acme .venv
 ```
 
-The workspace's name — the editor file `<name>.code-workspace`, the Jenkins jobs `<name>.local` and
+The workspace's name — the editor file `<name>.code-workspace`, the Jenkins jobs `<name>.local`, `<name>.committed` and
 `<name>.nightly-check`, the how-to's `--prompt` — is its origin's repository name, else its folder's. A different
 one is written in the file, before the projects:
 

@@ -1,7 +1,8 @@
 """What each Jenkins job aisland seeds holds: its ``config.xml``, rendered from the facts of the workspace.
 
-A multibranch job per project with a ``Jenkinsfile``, a pipeline job per ``Jenkinsfile.local`` (its script embedded),
-the orchestrator that builds them phase by phase in dependency order, and the local ``<workspace>.nightly-check``.
+A multibranch job per project with a ``Jenkinsfile``, two pipeline jobs per ``Jenkinsfile.local`` (its script embedded;
+:data:`LOCAL`, :data:`COMMITTED`), the orchestrators that build them phase by phase in dependency order, and the local
+``<workspace>.nightly-check``.
 Text only: writing a job into a Jenkins home, and that home's own settings, are :mod:`aisland.services.jenkins_jobs`
 and :mod:`aisland.services.jenkins_settings`; the CI files the jobs run are :mod:`aisland.ci.ci_scaffold`'s.
 
@@ -23,13 +24,19 @@ from packaging.utils import canonicalize_name
 
 from aisland import locations
 from aisland import pyproject as pyproject_toml
-from aisland.ci.ci_scaffold import registers_slow_marker
+from aisland.ci.ci_scaffold import STAGE_LIMITS, registers_slow_marker
 from aisland.workspace.projects import ProjectMetadata, requirement_name
 
-#: When the LOCAL orchestrator (`<workspace>.local`) builds every project on its own: 01:00 every night, so
+#: The two jobs a project's `Jenkinsfile.local` has, and the workspace's two orchestrators over them, by the end of
+#: their names. `.local` builds in the folders people work in, what is not committed included; `.committed` at the last
+#: commits, in the folder `aisland jenkins checkout` keeps. The file reads which of them it is off its job's name.
+LOCAL = ".local"
+COMMITTED = ".committed"
+#: When the orchestrator of the last commits (`<workspace>.committed`) builds every project: 01:00 every night, so
 #: each project's slow run happens and the test-run statistics fill (`aisland tests report`).
 #: Jenkins reads it in the server's time zone; a machine asleep at that minute misses the night (Jenkins does not catch
-#: up a missed timer). The GitHub-backed orchestrator gets none: it builds what is pushed.
+#: up a missed timer). `<workspace>.local` gets none: a file saved half way would fail the night. Neither does the
+#: GitHub-backed orchestrator: it builds what is pushed.
 NIGHTLY_CRON = "0 1 * * *"
 #: When the `<workspace>.nightly-check` job reports the nightly runs (`aisland tests nightly`): 09:30 on weekdays, so
 #: a Monday's report covers Saturday's, Sunday's and Monday's nights.
@@ -72,8 +79,9 @@ def multibranch_config(project: str, remote_url: str, cred_id: str) -> str:
     return render_job("multibranch.xml.jinja", project=project, remote_url=remote_url, credentials_id=cred_id)
 
 
-def local_job_config(project_base_name: str, script_content: str, project_path: Path) -> str:
-    """The config.xml of a local job (`<project>.local`): its `Jenkinsfile.local` embedded, no commit needed.
+def local_job_config(project_base_name: str, script_content: str, project_path: Path, suffix: str = LOCAL) -> str:
+    """The config.xml of one of a project's two local jobs (:data:`LOCAL`, :data:`COMMITTED`), building in
+    ``project_path``: its `Jenkinsfile.local` embedded, no commit needed.
 
     A pipeline's `parameters` are defined by its FIRST run, and Jenkins drops a parameter a job does not define —
     so a pipeline declaring SLOW_TESTS gets it defined here already, or the orchestrator's first nightly run would
@@ -81,7 +89,11 @@ def local_job_config(project_base_name: str, script_content: str, project_path: 
     """
     return render_job(
         "local_job.xml.jinja",
-        project=project_base_name,
+        description=(
+            f"Builds the last commits of {project_base_name} on this machine"
+            if suffix == COMMITTED
+            else f"Local development pipeline for {project_base_name}"
+        ),
         script=script_content,
         slow_tests="name: 'SLOW_TESTS'" in script_content,
         workspace=project_path.absolute(),
@@ -114,25 +126,26 @@ def build_phases(install_order: List[ProjectMetadata], initialized_projects: Lis
     return phases
 
 
-def phase_stages(phases: Dict[int, List[str]], local: bool, workspace_root: Path) -> str:
-    """The orchestrator's stages: one per phase, its projects' builds in parallel."""
+def phase_stages(phases: Dict[int, List[str]], suffix: str, workspace_root: Path) -> str:
+    """The orchestrator's stages: one per phase, its projects' builds in parallel (``suffix``: the jobs' name's end,
+    ``""`` for the multibranch jobs)."""
     stages_str = ""
     for depth in sorted(phases.keys()):
         phase_projects = phases[depth]
         if not phase_projects:
             continue
         stages_str += f"        stage('Phase {depth}') {{\n            parallel {{\n"
-        stages_str += "".join(_build_stage(proj, local, workspace_root) for proj in phase_projects)
+        stages_str += "".join(_build_stage(proj, suffix, workspace_root) for proj in phase_projects)
         stages_str += "            }\n        }\n"
     return stages_str
 
 
-def _build_stage(proj: str, local: bool, workspace_root: Path) -> str:
+def _build_stage(proj: str, suffix: str, workspace_root: Path) -> str:
     """The stage that builds one project's job."""
     stage = ""
-    job_name = f"{proj}.local" if local else f"{proj}/main"
+    job_name = f"{proj}{suffix}" if suffix else f"{proj}/main"
     stage += f"                stage('Build {proj}') {{\n"
-    if local:
+    if suffix:
         # In local-orchestration mode we want the run to walk
         # through every project even when individual builds fail
         # — `catchError` marks the offending stage red but keeps
@@ -159,44 +172,70 @@ def _build_stage(proj: str, local: bool, workspace_root: Path) -> str:
 
 
 def orchestrator_pipeline(
-    install_order: List[ProjectMetadata], initialized_projects: List[str], local: bool, workspace_root: Path
+    install_order: List[ProjectMetadata], initialized_projects: List[str], suffix: str, workspace_root: Path
 ) -> str:
     """The orchestrator's pipeline script: the seeded projects built phase by phase, dependencies first."""
     phases = build_phases(install_order, initialized_projects)
-    return orchestrator_script(phase_stages(phases, local, workspace_root), local)
+    return orchestrator_script(phase_stages(phases, suffix, workspace_root), suffix)
 
 
-def orchestrator_script(stages_str: str, local: bool) -> str:
-    """The orchestrator's pipeline script around ``stages_str``."""
+def orchestrator_script(stages_str: str, suffix: str) -> str:
+    """The pipeline script around ``stages_str`` of the orchestrator whose name ends in ``suffix``: :data:`LOCAL`,
+    :data:`COMMITTED`, or ``""`` for the one over the multibranch jobs."""
+    nightly = suffix == COMMITTED
     # `agent none`: the orchestrator only TRIGGERS jobs (`build job:` needs no node). Holding a
     # built-in executor for the whole run left one of the node's two executors for the projects,
     # so every "parallel" phase ran one project at a time (2026-09-13: one project waited 875 s for
     # another; two more sat at "Waiting for next available executor").
-    # The LOCAL orchestrator runs every night (`NIGHTLY_CRON`). The `triggers` directive re-applies the timer at
-    # every run — a pipeline without one clears the job's timer on its first run — and the job's properties below
+    # The orchestrator of the last commits runs every night (`NIGHTLY_CRON`). The `triggers` directive re-applies the
+    # timer at every run — a pipeline without one clears the job's timer on its first run — and the job's properties below
     # arm it as soon as the job is seeded, before any run.
-    triggers_block = f"    triggers {{\n        cron('{NIGHTLY_CRON}')\n    }}\n" if local else ""
+    triggers_block = f"    triggers {{\n        cron('{NIGHTLY_CRON}')\n    }}\n" if nightly else ""
     # A manual Build Now is the FAST run of every project; the nightly timer — or a tick on SLOW_TESTS — asks
     # every project with slow tests for them too, and that run gathers the statistics.
+    started_by_timer = "!currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').isEmpty()"
     slow_tests_head = (
-        "// The nightly timer, or a tick on SLOW_TESTS, runs every project's slow tests too; Build Now the fast ones.\n"
+        f"// {'The nightly timer, or a' if nightly else 'A'} tick on SLOW_TESTS, runs every project's slow tests too; "
+        "Build Now the fast ones.\n"
         "def slowTests() {\n"
-        "    return params.SLOW_TESTS || "
-        "!currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').isEmpty()\n"
+        f"    return params.SLOW_TESTS{f' || {started_by_timer}' if nightly else ''}\n"
         "}\n\n"
-        if local
+        if suffix
         else ""
     )
+    # Every project of a `.committed` run is built at the commits the run started with: taken here once, kept by the
+    # projects' own jobs while this run goes (aisland/services/jenkins_checkout.py). It needs a node, for this stage alone: the
+    # phases hold none.
+    commits_stage = (
+        """        stage('Take the commits') {
+            agent {
+                node {
+                    label 'built-in'
+                }
+            }
+            steps {
+                timeout(time: LIMIT, unit: 'MINUTES') {
+                    sh "AISLAND_WORKSPACE='${env.WORKSPACE_ROOT}' '${env.WORKSPACE_ROOT}/.venv/bin/aisland' jenkins checkout"
+                }
+            }
+        }
+""".replace(
+            "LIMIT", str(STAGE_LIMITS["Take the commits"])
+        )
+        if suffix == COMMITTED
+        else ""
+    )
+    nightly_does = "The nightly run (01:00) does. " if nightly else ""
     slow_tests_param = (
-        """    parameters {
+        f"""    parameters {{
         booleanParam(
             name: 'SLOW_TESTS',
             defaultValue: false,
-            description: 'If true, run the slow tests of every project too. The nightly run (01:00) does; a manual build runs the fast tests only.'
+            description: 'If true, run the slow tests of every project too. {nightly_does}A manual build runs the fast tests only.'
         )
-    }
+    }}
 """
-        if local
+        if suffix
         else ""
     )
     pipeline_script = f"""{slow_tests_head}pipeline {{
@@ -205,18 +244,24 @@ def orchestrator_script(stages_str: str, local: bool) -> str:
         disableConcurrentBuilds()
     }}
 {slow_tests_param}{triggers_block}    stages {{
-{stages_str}    }}
+{commits_stage}{stages_str}    }}
 }}"""
     return pipeline_script
 
 
-def orchestrator_config(pipeline_script: str, description: str, local: bool) -> str:
-    """The orchestrator's config.xml: the nightly timer and the SLOW_TESTS switch on the local one.
+def orchestrator_config(pipeline_script: str, description: str, suffix: str) -> str:
+    """The config.xml of the orchestrator whose name ends in ``suffix``: the SLOW_TESTS switch on the two local ones,
+    the nightly timer on the :data:`COMMITTED` one.
 
     SLOW_TESTS is defined at seeding too, so Build with Parameters offers the tick before the job's first run.
     """
     return render_job(
-        "orchestrator.xml.jinja", script=pipeline_script, description=description, local=local, cron=NIGHTLY_CRON
+        "orchestrator.xml.jinja",
+        script=pipeline_script,
+        description=description,
+        local=bool(suffix),
+        nightly=suffix == COMMITTED,
+        cron=NIGHTLY_CRON,
     )
 
 

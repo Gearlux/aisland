@@ -1,0 +1,9 @@
+        stage('Take the commits') {
+            when { expression { lastCommits } }
+            steps {
+                // The newest ones - or, while another build still uses the folder, that build's.
+                limited('Take the commits', <[ stage_limits['Take the commits'] ]>) {
+                    sh "AISLAND_WORKSPACE='${workspaceFolder}' '${workspaceFolder}/.venv/bin/aisland' jenkins checkout"
+                }
+            }
+        }

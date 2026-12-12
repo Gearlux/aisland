@@ -105,7 +105,7 @@ for PROJECT in "${PROJECTS[@]}"; do
             DROPDOWN_TEXT+="No branches discovered | color=red\n"
         fi
     elif [ -d "${PROJECT_DIR}/builds" ]; then
-        # Handle direct job (like .local jobs)
+        # Handle direct job (like the .local and .committed ones)
         process_item "$PROJECT_DIR" "$PROJECT" "$PROJECT" "false"
     else
         DROPDOWN_TEXT+="No builds or branches found | color=red\n"
