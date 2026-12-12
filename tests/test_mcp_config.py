@@ -248,6 +248,8 @@ class TestTheServersGetTheWorkspaceEnvironment:
         root = get_workspace_root()
         if not (root / "project.bashrc").exists():
             pytest.skip("this checkout has no project.bashrc yet (`aisland setup` links it)")
+        # The workspace the shell init is of: in a worktree the root's entry links to the main workspace's file.
+        workspace = (root / "project.bashrc").resolve().parent.parent
         servers = mcp_config._with_workspace_env(root, {"probe": {"command": "/usr/bin/printenv"}})
         entry = servers["probe"]
         result = subprocess.run(
@@ -259,7 +261,7 @@ class TestTheServersGetTheWorkspaceEnvironment:
             timeout=30,
         )
         assert result.returncode == 0, result.stderr
-        assert result.stdout == f"{root}\n", "the shell init's own output must never reach the server's stdout"
+        assert result.stdout == f"{workspace}\n", "the shell init's own output must never reach the server's stdout"
 
     def test_without_a_shell_init_the_server_is_started_directly(self, fake_workspace: Path) -> None:
         venv_bin = fake_workspace / ".venv" / "bin"
