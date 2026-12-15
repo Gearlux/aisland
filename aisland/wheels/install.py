@@ -20,25 +20,42 @@ loses to PyPI's (a pre-release built from a checkout ahead of what PyPI has woul
     python wheels/install.py --reinstall     # reinstall the chosen wheels first (a rebuild keeps their version)
     python wheels/install.py --dry-run       # print the commands, run nothing
     python wheels/install.py --installer uv  # uv pip instead of pip
+    python wheels/install.py --no-skills     # place no agent skills in the project's folder
     python wheels/install.py -- --index-url https://...   # everything after -- goes to pip / uv
+
+Each wheel carries agent skills: how to use its package, for a coding agent. A wheel installs them inside the package,
+where no agent looks, so the script then copies those of the wheels it installed, and of the packages ``wheels.yaml``
+lists under ``from_pypi:``, into the project's folder, where agents do: ``.agents/skills/`` and ``.claude/skills/``. Each copy holds a ``.gitignore`` that keeps it out of git and marks it
+as this script's; a skill without that mark is yours and is never touched.
 
 Everything installs into the interpreter running this script. It needs PyYAML to read ``wheels.yaml`` and
 installs it first when it is missing (the projects that ship this script depend on it anyway).
 """
 
 import argparse
+import importlib.metadata
 import importlib.util
 import shlex
 import shutil
 import subprocess
 import sys
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import List, Literal, Optional, Sequence, Tuple, get_args
+from typing import Callable, Dict, Iterable, List, Literal, Optional, Sequence, Tuple, get_args
 
 #: The file beside this script that lists the wheels.
 WHEELS_FILE = "wheels.yaml"
+
+#: The folder of a package that holds its agent skills, each ``<skill>/SKILL.md`` and its pages.
+SKILLS_IN_PACKAGE = ".agents/skills"
+
+#: Where agents read a project's skills: most of them the first, Claude Code the second.
+SKILL_PLACES = (".agents/skills", ".claude/skills")
+
+#: The ``.gitignore`` of a skill this script placed: it keeps the copy out of git and marks it as replaceable.
+SKILL_MARK = "# Placed by wheels/install.py, which replaces this folder when it runs again.\n*\n"
 
 Installer = Literal["pip", "uv"]
 
@@ -146,6 +163,69 @@ def commands(
     return result
 
 
+#: The agent skills of some packages: ``{skill: {its file's path: bytes}}``.
+Skills = Dict[str, Dict[str, bytes]]
+
+
+def from_pypi(path: Path) -> List[str]:
+    """The packages ``wheels.yaml`` lists under ``from_pypi:``: those of the projects whose wheels are not here."""
+    listed = _yaml().safe_load(path.read_text(encoding="utf-8")).get("from_pypi") or []
+    return [name for name in listed if isinstance(name, str)] if isinstance(listed, list) else []
+
+
+def _skills(names: Iterable[str], read: Callable[[str], bytes]) -> Skills:
+    """The skills among the files ``names`` of one package, each file read with ``read``."""
+    skills: Skills = {}
+    for name in names:
+        _package, found, rest = name.partition(f"/{SKILLS_IN_PACKAGE}/")
+        skill, _, file = rest.partition("/")
+        if found and file and ".." not in rest.split("/"):
+            skills.setdefault(skill, {})[file] = read(name)
+    return {skill: files for skill, files in skills.items() if "SKILL.md" in files}
+
+
+def wheel_skills(wheel: Path) -> Skills:
+    """The agent skills ``wheel`` carries; none for a file that is no wheel."""
+    if not zipfile.is_zipfile(wheel):
+        return {}
+    with zipfile.ZipFile(wheel) as archive:
+        return _skills(archive.namelist(), archive.read)
+
+
+def installed_skills(package: str) -> Skills:
+    """The agent skills of ``package`` as installed in this environment; none when it is not installed."""
+    importlib.invalidate_caches()  # pip installed it after this process started
+    try:
+        distribution = importlib.metadata.distribution(package)
+    except importlib.metadata.PackageNotFoundError:
+        return {}
+    names = [file.as_posix() for file in distribution.files or []]
+    return _skills(names, lambda name: Path(str(distribution.locate_file(name))).read_bytes())
+
+
+def place_skills(project: Path, skills: Skills) -> List[str]:
+    """Copy ``skills`` into ``project``'s :data:`SKILL_PLACES`; returns the lines to print. A copy this script placed
+    is replaced whole; any other folder or link of that name is kept, and said."""
+    lines = []
+    for place in SKILL_PLACES if skills else ():
+        placed = []
+        for skill, files in sorted(skills.items()):
+            target = project / place / skill
+            mark = target / ".gitignore"
+            if target.is_symlink() or target.exists():
+                if target.is_symlink() or not mark.is_file() or mark.read_text(encoding="utf-8") != SKILL_MARK:
+                    lines.append(f"kept your own {place}/{skill}")
+                    continue
+                shutil.rmtree(target)
+            for file, data in {**files, ".gitignore": SKILL_MARK.encode("utf-8")}.items():
+                (target / file).parent.mkdir(parents=True, exist_ok=True)
+                (target / file).write_bytes(data)
+            placed.append(skill)
+        if placed:
+            lines.append(f"agent skills in {project / place}: {', '.join(placed)}")
+    return lines
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="install.py",
@@ -160,6 +240,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--reinstall", action="store_true", help="reinstall the chosen wheels first")
     parser.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
+    parser.add_argument("--no-skills", action="store_true", help="place no agent skills in the project's folder")
     parser.add_argument("--installer", choices=get_args(Installer), default="pip", help="pip (default) or uv")
     return parser
 
@@ -210,6 +291,17 @@ def main(argv: Sequence[str], folder: Optional[Path] = None) -> int:
             status = subprocess.run(command).returncode
             if status != 0:
                 return status
+    if not args.dry_run and not args.no_skills:
+        try:
+            skills: Skills = {}
+            for package in from_pypi(folder / WHEELS_FILE):
+                skills.update(installed_skills(package))
+            for entry in shipped:
+                skills.update(wheel_skills(folder / entry.wheel))
+            for line in place_skills(folder.parent, skills):
+                print(line, flush=True)
+        except OSError as error:  # the packages are installed all the same
+            print(f"install.py: the agent skills were not placed: {error}", file=sys.stderr)
     return 0
 
 

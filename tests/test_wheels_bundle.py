@@ -346,8 +346,11 @@ class TestTheRunWithABundle:
         bundle = folder / "bundle" / "app_bundle-0.5.0-py3-none-any.whl"
         members = _members(bundle)
         assert sorted(n for n in members if not n.startswith("app_bundle-")) == [
+            "app/.agents/skills/app/SKILL.md",
             "app/__init__.py",
+            "libx/.agents/skills/libx/SKILL.md",
             "libx/__init__.py",
+            "pubdep/.agents/skills/pubdep/SKILL.md",
             "pubdep/__init__.py",
         ]
         metadata = members["app_bundle-0.5.0.dist-info/METADATA"].decode()

@@ -25,7 +25,7 @@ Python >= 3.12, macOS and Linux only (no code branches on Windows).
 | Setting a machine up | `setup/` (`manager` the driver; steps `provision`, `installers`, `renamed`, `bashrc`, `uv_config`, `editor_files`, `mcp_config`, `env_example`, `completion`, `playwright_browser`, `git_settings`, `harness`, `claude_hooks`; `init`, `configure`, `source_commands`, `worktrees`), `git/*.sh`, `harness/`, `setup.sh` and `project.bashrc` (project root), `userspace_tools.py`, `venv.py`, `editor.py` |
 | Services | `services/` (`base`, `registry`, `plugin`, `declared`, `supervisor`, `jenkins`, `jenkins_checkout`, `jenkins_jobs`, `jenkins_settings`, `jenkins_java`, `docker`, `swiftbar`, `nightly`), `envfile.py`, `plugins.py` (the typed contract a project may name) |
 | CI and tests | `ci/` (`ci_scaffold`, `ci_templates`, `jenkins_job_config`, `quality`, `stats_report`), `templates/`, `pytest_stats.py` |
-| Wheels | `wheels/` (`build` the run; `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `scrub`, `prune` + `filter_repo`, `install`, `unzip`) |
+| Wheels | `wheels/` (`build` the run; `projects`, `published`, `export`, `report`, `files`, `check`, `bundle`, `extra`, `agents`, `scrub`, `prune` + `filter_repo`, `install`, `unzip`) |
 | A remote machine | `tunnel/` (`host`, `state`, `binary`, `store`, `connect`, `shell`) |
 | Diagnosis and housekeeping | `doctor.py`, `file_status.py` (symlinks, hard links, APFS clones), `parity.py` (a Rust port against its Python), `clean.py`, `convert.py`, `committed.py` (the workspace at its last commits), `snapshots.py` (the code frozen in a copy of the venv), `backups.py`, `probe.py`, `git_exclude.py`, `notebook_utils.py`, `css_colors.py` |
 | Shared plumbing | `gitcmd.py`, `downloads.py`, `pypi.py`, `errors.py`, `failures.py`, `console.py`, `atomic.py` |
@@ -58,7 +58,7 @@ Each number is a file `docs/decisions/<number>-….md`, indexed by title in `doc
   0096 (file status) · 0097 [parity]
 - **Git:** 0016, 0017 [pull-all] · 0024 [mirror] · 0095 [mirror-two-way] · 0079 [mirror-after-prune] · 0073 (network guard)
 - **Wheels:** 0019–0023, 0025, 0026 [wheels] · 0048 [wheels-prune] · 0049 [wheels-off-github] ·
-  0094 [wheels-completion-aliases]
+  0094 [wheels-completion-aliases] · 0101 [wheels-agent-skills]
 - **Housekeeping and the shape of the code:** 0008 [clean] · 0051 [failures] · 0062 [errors-root] · 0071 [debug-log] ·
   0074 (warnings) · 0077 [module-split] · 0078 (imports, types) · 0070 [file-readers] · 0079 [toml-writer] ·
   0086 [gateways] · 0087 [test-isolation] · 0089 [release] · 0080, 0081 [deinit-keeps-ignored] (review fixes) ·
@@ -357,6 +357,10 @@ One module touches each outside thing; a new call goes through it, a module's ow
 - **Conflicts are REFUSED with the fix, never resolved**: a bundle's clashes, a hand-written extra, a setuptools
   discovery that would take `wheels/` for a package (`tests/test_wheels_folder_discovery.py`). A target not on GitHub
   gets wheels that say nothing of GitHub [wheels-off-github] (`tests/test_wheels_scrub.py`).
+- **Every wheel carries its project's pages for USING it as an agent skill**, never `AGENTS.md` or the architecture
+  records; `install.py` places the skills in the project's folder and replaces only a copy holding its mark; the
+  empty-venv check passes `--no-skills`, so a build writes none here. A release workflow adds it with `aisland wheels
+  skill`, never with code of its own [wheels-agent-skills] (`tests/test_wheels_agents.py`).
 - **`wheels prune` / `reset`** [wheels-prune]: only `wheels/**.whl` blobs no kept tip holds go; the strip is a function
   of each commit (never drop emptied commits, never a rebase for `reset`); `--apply` refuses before anything changes,
   bundles every ref and pushes ONE atomic leased push; `reset` runs on a clone in any state — never add a refusal to

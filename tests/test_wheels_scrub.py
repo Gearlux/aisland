@@ -221,7 +221,7 @@ class TestARunForATargetNotOnGitHub:
         metadata = _member(folder / "lib-0.1.0-py3-none-any.whl", "lib-0.1.0.dist-info/METADATA")
         assert metadata == "Metadata-Version: 2.4\nName: lib\nVersion: 0.1.0\n"
 
-    def test_a_target_on_github_keeps_its_commits_and_its_wheels_as_built(
+    def test_a_target_on_github_keeps_its_commits_and_its_wheels_metadata(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         root, built = self._workspace(tmp_path, monkeypatch, "git@github.com:Gearlux/app.git")
@@ -231,4 +231,7 @@ class TestARunForATargetNotOnGitHub:
         folder = root / "app" / "wheels"
         assert 'commit: "dev/main ' in (folder / "wheels.yaml").read_text()
         assert "| Wheel | Project | Branch | Commit | Needed |" in (folder / "README.md").read_text()
-        assert (folder / "lib-0.1.0-py3-none-any.whl").read_bytes() == built[0]
+        as_built = _real_wheel(tmp_path / "lib-0.1.0-py3-none-any.whl", "")
+        as_built.write_bytes(built[0])
+        member = "lib-0.1.0.dist-info/METADATA"
+        assert _member(folder / "lib-0.1.0-py3-none-any.whl", member) == _member(as_built, member)

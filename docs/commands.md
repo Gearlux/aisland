@@ -1198,6 +1198,7 @@ The wheels a project installed outside the workspace needs: build them, zip them
 ```text
 aisland wheels build PROJECT [--include-published | --all] [--include-project] [--extra NAME] [--bundle] [--zip] [--commit] [--force] [--no-check] [--json]
 aisland wheels zip PROJECT
+aisland wheels skill WHEEL... [--source DIR]
 aisland wheels install ZIP --python PYTHON [--into DIR] [-- install.py options]
 aisland wheels prune PROJECT [--apply] [--all] [--json]
 aisland wheels reset PROJECT [--json]
@@ -1212,7 +1213,7 @@ Options:
 - `--into DIRECTORY` — With --install.
 - `--help` — Show this message and exit.
 
-Commands: `build`, `install`, `prune`, `reset`, `zip`.
+Commands: `build`, `install`, `prune`, `reset`, `skill`, `zip`.
 
 #### `aisland wheels build`
 
@@ -1310,6 +1311,25 @@ aisland wheels reset models
 Options:
 
 - `--json` — Print the report as JSON.
+- `--help` — Show this message and exit.
+
+#### `aisland wheels skill`
+
+```text
+aisland wheels skill [OPTIONS] WHEEL...
+```
+
+Add to each WHEEL, built from the project in this folder, the agent skill that says how to use its package.
+
+The skill holds the project's README and docs pages and lies inside the package, in .agents/skills. `aisland wheels build` adds it by itself; this is for a wheel another tool built, as in a release workflow between `python -m build` and the upload. Needs no workspace.
+
+```text
+aisland wheels skill dist/*.whl
+```
+
+Options:
+
+- `--source DIRECTORY` — The folder of the project WHEEL was built from (default: the current one).
 - `--help` — Show this message and exit.
 
 #### `aisland wheels zip`

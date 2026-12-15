@@ -10,6 +10,7 @@ from click.shell_completion import CompletionItem
 
 from aisland.cli._base import Group
 from aisland.errors import quiet_completion
+from aisland.wheels import agents as wheels_agents
 from aisland.wheels import build as wheels
 from aisland.wheels import files as wheels_files
 from aisland.wheels import projects as wheels_projects
@@ -82,6 +83,7 @@ def wheels_group(
     \b
     aisland wheels build PROJECT [--include-published | --all] [--include-project] [--extra NAME] [--bundle] [--zip] [--commit] [--force] [--no-check] [--json]
     aisland wheels zip PROJECT
+    aisland wheels skill WHEEL... [--source DIR]
     aisland wheels install ZIP --python PYTHON [--into DIR] [-- install.py options]
     aisland wheels prune PROJECT [--apply] [--all] [--json]
     aisland wheels reset PROJECT [--json]
@@ -221,6 +223,31 @@ def wheels_zip(project: str) -> None:
     archive = wheels.zip_wheels(get_workspace_root(), project)
     where = "any folder" if wheels_files.installs_own_wheel(archive.parent) else f"the {project} folder"
     click.echo(f"{archive}\ninstall it from {where} with: python {archive.name}")
+
+
+@wheels_group.command(name="skill")
+@click.argument(
+    "wheel_files", metavar="WHEEL...", nargs=-1, required=True, type=click.Path(path_type=Path, exists=True)
+)
+@click.option(
+    "--source",
+    "source",
+    default=".",
+    type=click.Path(path_type=Path, file_okay=False, exists=True),
+    help="The folder of the project WHEEL was built from (default: the current one).",
+)
+def wheels_skill(wheel_files: Tuple[Path, ...], source: Path) -> None:
+    """Add to each WHEEL, built from the project in this folder, the agent skill that says how to use its package.
+
+    The skill holds the project's README and docs pages and lies inside the package, in .agents/skills. `aisland
+    wheels build` adds it by itself; this is for a wheel another tool built, as in a release workflow between
+    `python -m build` and the upload. Needs no workspace.
+
+    \b
+    aisland wheels skill dist/*.whl
+    """
+    for wheel in wheel_files:
+        click.echo(f"{wheel}: agent skills {', '.join(wheels_agents.add_to_wheel(wheel, source))}")
 
 
 @wheels_group.command(name="install", context_settings={"ignore_unknown_options": True})

@@ -233,6 +233,7 @@ python wheels/install.py --no-project    # the chosen wheels only
 python wheels/install.py --reinstall     # take rebuilt wheels that kept their version
 python wheels/install.py --dry-run       # print the command, run nothing
 python wheels/install.py --installer uv  # uv pip instead of pip
+python wheels/install.py --no-skills     # place no agent skills in the project's folder
 python wheels/install.py -- --index-url https://…   # everything after -- goes to pip / uv
 ```
 
@@ -271,6 +272,58 @@ How each wheel is made, and what is refused:
 A rebuild keeps each wheel's version (an unreleased project stays at `0.1.0`), so an
 environment that already has the wheels takes new ones with `python wheels/install.py --reinstall`.
 
+### Agent skills: an agent knows how to use what is installed
+
+A wheel holds a package's code and not the pages that explain it. `aisland wheels build` adds them to every wheel it
+builds, the bundle included, as an [agent skill](https://agentskills.io) inside the package:
+
+```text
+lib/.agents/skills/lib/SKILL.md       what lib is, its import name, commands, extras, and an index of its pages
+lib/.agents/skills/lib/README.md      the project's README
+lib/.agents/skills/lib/docs/*.md      the docs pages the README links
+```
+
+The pages come from the commit the wheel is built from, so they describe the installed version. A link to one of them
+on the project's GitHub page is made a link to the file beside it. The README decides which pages go in: one it does
+not link (a plan, a hand-over) is never published with the package. `AGENTS.md`, `docs/architecture.md` and the folders
+under `docs/` stay out: they are about changing the project's source, which the other machine does not have.
+
+| The project has | The wheel gets |
+|---|---|
+| `.claude/skills/<name>/SKILL.md` | that skill too, its folder as it is |
+| `.claude/skills/<project>/SKILL.md`, named after its distribution | that one in place of the generated skill |
+| no package folder, only modules | no skill; the run says so |
+
+An agent reads the skills of the project it works in, not those inside installed packages. So `install.py` copies the
+skills of the wheels it installed into `.agents/skills/` and `.claude/skills/` of the project's folder (the one holding
+`wheels/`):
+
+```text
+agent skills in /home/pat/app/.agents/skills: lib, models
+agent skills in /home/pat/app/.claude/skills: lib, models
+```
+
+Each copy holds a `.gitignore` that keeps it out of git and marks it as the script's: the next run replaces it. A skill
+of that name without the mark is yours: it is kept, and the script says so. `--no-skills` places none. Plain `pip`,
+`uv` and the `--extra` install only the packages: run `python wheels/install.py` once, or copy a skill's folder
+yourself.
+
+A wheel another tool built gets its skill from `aisland wheels skill`, run in the project's folder; it needs no
+workspace. In a release workflow it goes between the build and the upload, so the package on PyPI carries the skill:
+
+```yaml
+    - name: Build sdist + wheel
+      run: python -m build
+    - name: Add the agent skill to the wheel
+      run: |
+        python -m pip install "aisland>=0.1.2"
+        aisland wheels skill dist/*.whl
+```
+
+The source package carries none: a wheel pip builds from it has no skill. `wheels.yaml` lists the workspace's projects
+the folder takes from PyPI under `from_pypi:`, and `install.py` places their skills too, when their release has one.
+The skill of any other installed package is never placed. The comparison with PyPI leaves skills out.
+
 ### Git: the folder is ignored unless you ask to commit it
 
 Wheels are heavy, so every run writes `wheels/.gitignore` holding `*`: git, `git status` and a
@@ -301,6 +354,10 @@ METADATA without:
 - its description, which is its project's README with its links to the GitHub repositories;
 - the URL fields on GitHub (`Project-URL`, `Home-page`, `Download-URL`);
 - the author and maintainer fields that name the workspace or the GitHub owner of one of its projects.
+
+The pages of its [agent skill](#agent-skills-an-agent-knows-how-to-use-what-is-installed) are held to the same: a link
+whose address names the workspace or such an owner keeps its text only, and a line that still names one (a
+`pip install git+https://…`) is left out.
 
 Everything that installs stays as built: the code, the requirements (a third-party `git+https://github.com/…`
 requirement among them) and the entry points. RECORD names the new METADATA, so pip installs the wheel as before, and

@@ -619,6 +619,15 @@ def test_the_release_builds_with_a_toolchain_of_exact_versions(release_workflow:
     assert set(pinned) == {"build", "twine", "setuptools", "wheel"} and all(pinned.values())
 
 
+def test_the_released_wheel_gets_its_agent_skill_before_it_is_checked(release_workflow: Workflow) -> None:
+    """Added after the build and before the metadata check and the smoke test, which then see the wheel uploaded."""
+    names = [step.get("name") for step in release_workflow["jobs"]["build"]["steps"]]
+    at = names.index("Add the agent skill to the wheel")
+    assert names[at - 1] == "Build sdist + wheel" and names[at + 1] == "Check package metadata"
+    run = _step(release_workflow, "build", "Add the agent skill to the wheel")["run"]
+    assert run.split("\n")[:2] == ["python -m pip install dist/*.whl", "aisland wheels skill dist/*.whl"]
+
+
 def test_the_release_token_only_reads_and_the_tests_keep_none(release_workflow: Workflow) -> None:
     """The tests run every dependency's code for 45 minutes: the workflow's token reads, and checkout leaves it out
     of `.git/config` there."""

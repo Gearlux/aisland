@@ -9,6 +9,12 @@ next release: it reads `- Unreleased` until the release dates it.
 ## [0.1.2] - Unreleased
 
 ### Added
+- **Every wheel `aisland wheels build` makes tells a coding agent how to use its package.** It carries an agent skill at
+  `<package>/.agents/skills/<distribution>/`: a generated `SKILL.md`, the project's README and the docs pages it links, and the
+  skills the project wrote itself. `wheels/install.py` copies them into the project's `.agents/skills/` and
+  `.claude/skills/`, where agents read them, and never touches a skill of your own; `--no-skills` places none.
+  `aisland wheels skill dist/*.whl` adds the skill to a wheel another tool built, as in a release workflow
+  ([wheels](https://github.com/Gearlux/aisland/blob/v0.1.2/docs/wheels.md#agent-skills-an-agent-knows-how-to-use-what-is-installed)).
 - **`aisland snapshot create|list|remove` and `aisland run`.** A snapshot is the workspace's code frozen: a copy of the
   `.venv` beside the workspace with every project installed from its last commit. `aisland run <program> …` starts a
   program from the newest one, or from `--snapshot NAME`, in the folder you are in, so a web app you use keeps working

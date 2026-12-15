@@ -32,6 +32,8 @@ GitHub URLs are right on PyPI).
 ## Consequences
 
 - The README's table shows no commit, so which commit a wheel holds is the report's (terminal or `--json`) alone.
+- The pages of a wheel's agent skill ([0101](0101-a-wheel-carries-its-projects-pages-as-an-agent-skill.md)) are
+  scrubbed too (`wheels.scrub.scrub_markdown`).
 - Text in a wheel's CODE naming the workspace is not scrubbed; it is fixed in its project.
 
 ## Example

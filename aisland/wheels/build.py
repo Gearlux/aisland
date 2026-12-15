@@ -24,7 +24,9 @@ The run, in order:
    are, those git ignores left out, its commit written ``<sha>+uncommitted`` and its changed files
    listed in the report; ``--force`` never goes with ``--commit``, since no commit reproduces those
    wheels. The folder's old ``*.whl`` go; anything else in it stays. Unchanged sources rebuild byte
-   for byte, so git sees no change.
+   for byte, so git sees no change. Each wheel then gets its project's README and docs pages as an agent
+   skill inside its package (:mod:`aisland.wheels.agents`), so an agent that has only the wheel knows how
+   to use it.
 4. **The PyPI half, twice** (:func:`wheel_differences`, :func:`install_and_import`): each
    published dependency's PyPI wheel against the one its checkout builds, file by file ("behind");
    then the project installed in an EMPTY venv from its wheels plus PyPI, and every module of
@@ -79,6 +81,7 @@ from aisland import atomic, console, gitcmd
 from aisland.errors import AislandError
 from aisland.pypi import PypiProject
 from aisland.venv import ensure_uv_in_venv, venv_bin
+from aisland.wheels import agents as wheels_agents
 from aisland.wheels import check as wheels_check
 from aisland.wheels import extra as wheels_extra
 from aisland.wheels import scrub as wheels_scrub
@@ -616,6 +619,9 @@ def _build_one(
     export = export_worktree if changes else export_head
     timestamp = export(project.path, scratch / "src" / project.name)
     wheel = build_wheel(uv, scratch / "src" / project.name, scratch / "wheels", timestamp)
+    hidden = () if plan.on_github else plan.hidden_names
+    if not wheels_agents.add_agent_files(wheel, project, scratch / "src" / project.name, hidden):
+        console.echo(f"    {project.name} has no package folder: its wheel carries no agent skill", err=True)
     state, payload = plan.states.get(project.name, ("absent", None))
     entry = BuiltWheel(
         project.name,
@@ -657,6 +663,7 @@ def _write_folder(
             project_wheel,
             chosen.command,
             commits=plan.on_github,
+            from_pypi=[project.distribution for project in plan.published],
         ),
         INSTALL_SCRIPT: render_install_script(target.name, scope, include_project, chosen.command),
         GITIGNORE: IGNORE_ZIP if options.commit else IGNORE_ALL,

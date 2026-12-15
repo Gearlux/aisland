@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from aisland import atomic
 from aisland.errors import AislandError
@@ -261,6 +261,11 @@ version, so an environment that already has them takes the new ones with:
 
     python wheels/{INSTALL_SCRIPT} --reinstall
 
+Each wheel carries an agent skill, its project's README and docs pages, at `<package>/.agents/skills/`.
+The script copies the skills into `.agents/skills/` and `.claude/skills/` of the folder above this one,
+where coding agents read them (`--no-skills`: it does not). After installing a wheel another way, run
+`python wheels/{INSTALL_SCRIPT}` once, or copy the skill's folder there.
+
 {table}
 """
 
@@ -274,13 +279,15 @@ def render_wheels_yaml(
     project_wheel: Optional[BuiltWheel] = None,
     extra: Optional[str] = None,
     commits: bool = True,
+    from_pypi: Sequence[str] = (),
 ) -> str:
     """``wheels/wheels.yaml``: each wheel, its commit (not without ``commits``: a target not on GitHub), whether
     ``target`` needs it, and ``install:``; the target's own wheel (``project_wheel``) last.
 
     ``install:`` is the value in ``keep`` (the user's, read from the file this one replaces) for a project
     listed there, else whether it is needed (the target's own wheel: true). Strings are written as JSON strings,
-    which YAML reads as they are (a version such as ``1.0`` would otherwise read as a number).
+    which YAML reads as they are (a version such as ``1.0`` would otherwise read as a number). ``from_pypi``: the
+    distributions of the workspace projects ``target`` takes from PyPI.
     """
     command = regenerate_command(target, scope, project_wheel is not None, extra)
     lines = [_HEADER_RULE.rstrip("\n")]
@@ -317,6 +324,9 @@ def render_wheels_yaml(
     lines.append("not_built:" if not_built else "not_built: []")
     for nb in not_built:
         lines += [f"  - project: {_string(nb.project)}", f"    reason: {_string(nb.reason)}"]
+    if from_pypi:
+        lines += ["# Installed from PyPI; install.py places their agent skills too.", "from_pypi:"]
+        lines += [f"  - {_string(name)}" for name in from_pypi]
     return "\n".join(lines) + "\n"
 
 

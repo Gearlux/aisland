@@ -975,6 +975,7 @@ class TestShellCompletion:
             "install",
             "prune",
             "reset",
+            "skill",
             "zip",
             "app",
             "libx",
@@ -987,7 +988,7 @@ class TestShellCompletion:
 
     def test_a_workspace_that_cannot_be_read_offers_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         assert _complete(monkeypatch, None, "aisland wheels build ") == []
-        assert _complete(monkeypatch, None, "aisland wheels ") == ["build", "install", "prune", "reset", "zip"]
+        assert _complete(monkeypatch, None, "aisland wheels ") == ["build", "install", "prune", "reset", "skill", "zip"]
 
 
 class TestCli:

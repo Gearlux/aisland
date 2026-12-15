@@ -228,6 +228,7 @@ one shrinks to a line naming the record that replaced it.
 - [0026 — `--no-check` builds the wheels and checks nothing, and says so](decisions/0026-no-check-builds-the-wheels-and-checks-nothing-and-says.md)
 - [0048 — `aisland wheels prune`: old wheel versions leave the history; `reset` follows on every other clone](decisions/0048-aisland-wheels-prune-old-wheel-versions-leave.md)
 - [0049 — A project not on GitHub gets wheels that say nothing of GitHub](decisions/0049-a-project-not-on-github-gets-wheels-that-say-nothing.md)
+- [0101 — A wheel carries its project's pages as an agent skill](decisions/0101-a-wheel-carries-its-projects-pages-as-an-agent-skill.md)
 - [0094 — The detail of the wheels check, the completion families and the folder git aliases](decisions/0094-the-detail-of-the-wheels-check-the-completion-families-and-the-git-aliases.md)
 
 **Housekeeping and the shape of the code**

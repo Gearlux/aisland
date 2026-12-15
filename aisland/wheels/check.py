@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from aisland.wheels.files import INSTALL_SCRIPT
+from aisland.wheels.install import SKILLS_IN_PACKAGE
 from aisland.wheels.report import ImportRun, ModuleFailure, PublishedDependency
 
 #: Where uv finds PyPI, for the builds and the empty-venv install. Empty = uv's own default
@@ -132,12 +133,13 @@ def wheel_modules(wheel: Path) -> List[str]:
 def _wheel_content(wheel: Path) -> Dict[str, str]:
     """``{file: sha256}``, plus the dependencies and entry points under their labels.
 
-    The rest of the dist-info (RECORD, WHEEL, the version) says nothing about the code.
+    The rest of the dist-info (RECORD, WHEEL, the version) says nothing about the code; nor does an agent skill, which
+    a release carries and the wheel built here to compare with it does not.
     """
     content: Dict[str, str] = {}
     with zipfile.ZipFile(wheel) as archive:
         for member in archive.namelist():
-            if member.endswith("/"):
+            if member.endswith("/") or f"/{SKILLS_IN_PACKAGE}/" in member:
                 continue
             data = archive.read(member)
             top, _, leaf = member.partition("/")
@@ -171,7 +173,7 @@ def install_and_import(uv: str, target_dir: Path, wheels_dir: Path, packages: Li
     so nothing of the workspace leaks into the imports; ``uv``'s folder leads ``PATH``, where the script
     looks for it.
     """
-    script = [str(wheels_dir / INSTALL_SCRIPT), "--installer", "uv", "--needed", "--", "--quiet"]
+    script = [str(wheels_dir / INSTALL_SCRIPT), "--installer", "uv", "--needed", "--no-skills", "--", "--quiet"]
     return _install_and_import(
         uv, target_dir, packages, scratch, lambda python, config: [str(python), *script, *config]
     )

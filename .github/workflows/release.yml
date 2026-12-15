@@ -129,6 +129,12 @@ jobs:
       run: python -m pip install build==1.5.0 twine==7.0.0 setuptools==80.10.2 wheel==0.48.0
     - name: Build sdist + wheel
       run: python -m build --no-isolation
+    # README.md and docs/ go into the wheel as an agent skill, written by the aisland just built: the one on PyPI is
+    # the release before.
+    - name: Add the agent skill to the wheel
+      run: |
+        python -m pip install dist/*.whl
+        aisland wheels skill dist/*.whl
     - name: Check package metadata
       run: python -m twine check --strict dist/*
     - name: Smoke-test the built wheel in a clean venv
